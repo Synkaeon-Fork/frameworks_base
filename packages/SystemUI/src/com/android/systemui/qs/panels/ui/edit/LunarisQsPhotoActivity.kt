@@ -8,6 +8,7 @@ package com.android.systemui.qs.panels.ui.edit
 
 import android.content.ActivityNotFoundException
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -40,15 +41,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.compose.theme.PlatformTheme
 import com.android.systemui.qs.panels.shared.model.AxQsLayout
 import com.android.systemui.qs.panels.shared.model.LunarisQsPhotoFilter
 import com.android.systemui.qs.panels.shared.model.LunarisQsPhotoFrame
+import com.android.systemui.qs.panels.shared.model.ModularQsStyle
+import com.android.systemui.qs.panels.shared.model.NothingQsPalette
 import com.android.systemui.qs.panels.ui.compose.LunarisQsPhotoCard
+import com.android.systemui.qs.panels.ui.compose.ModularQsTheme
 import com.android.systemui.qs.panels.ui.viewmodel.LunarisQsPhotoEditorViewModel
 import com.android.systemui.res.R
 import kotlin.math.roundToInt
@@ -119,13 +125,44 @@ private fun PhotoEditorContent(
             text = stringResource(R.string.modular_qs_photo),
             style = MaterialTheme.typography.headlineSmall,
         )
+        val context = LocalContext.current
+        val qsStyle =
+            remember(context) {
+                ModularQsStyle.fromSetting(
+                    Settings.System.getIntForUser(
+                        context.contentResolver,
+                        Settings.System.QS_PANEL_STYLE,
+                        0,
+                        context.userId,
+                    )
+                ) ?: ModularQsStyle.AXION
+            }
+        val nothingPalette =
+            remember(context) {
+                NothingQsPalette.fromSetting(
+                    Settings.System.getIntForUser(
+                        context.contentResolver,
+                        Settings.System.QS_NOTHING_COLOR_STYLE,
+                        NothingQsPalette.FLAT.ordinal,
+                        context.userId,
+                    )
+                )
+            }
         Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-            LunarisQsPhotoCard(
-                photo = photo,
-                playing = true,
-                onPositionChanged = { x, y -> onChange(photo.copy(positionX = x, positionY = y)) },
-                modifier = Modifier.size(180.dp),
-            )
+            ModularQsTheme(
+                style = qsStyle,
+                nothingPalette = nothingPalette,
+                colorOsArtFill = false,
+            ) {
+                LunarisQsPhotoCard(
+                    photo = photo,
+                    playing = true,
+                    onPositionChanged = { x, y ->
+                        onChange(photo.copy(positionX = x, positionY = y))
+                    },
+                    modifier = Modifier.size(180.dp),
+                )
+            }
             if (busy) CircularProgressIndicator()
         }
         Button(onClick = onChoose, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
