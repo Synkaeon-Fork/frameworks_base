@@ -1,0 +1,213 @@
+/*
+ * Copyright (C) 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.window.data.repository
+
+import android.app.ActivityManager
+import android.content.Context
+import android.database.ContentObserver
+import android.os.SystemProperties
+import android.os.UserHandle
+import android.provider.Settings
+import android.view.CrossWindowBlurListeners
+import com.android.systemui.common.coroutine.ChannelExt.trySendWithFailureLogging
+import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.screenrecord.ScreenRecordingBlurState
+import com.android.systemui.shade.ShadeBlur
+import com.android.systemui.utils.coroutines.flow.conflatedCallbackFlow
+import com.android.systemui.window.data.repository.WindowRootViewBlurRepository.Companion.isDisableBlurSysPropSet
+import java.util.concurrent.Executor
+import java.util.function.Consumer
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+
+typealias BlurAppliedListener = Consumer<Int>
+
+/** Repository that maintains state for the window blur effect. */
+interface WindowRootViewBlurRepository {
+    @Deprecated("Will be removed once DepthControllerCleanup flag is launched.")
+    val blurRequestedByShade: MutableStateFlow<Float>
+
+    @Deprecated("Will be removed once DepthControllerCleanup flag is launched.")
+    val scaleRequestedByShade: MutableStateFlow<Float>
+
+    /** Is blur supported based on settings toggle and battery power saver mode. */
+    val isBlurSupported: StateFlow<Boolean>
+
+    /** The shade blur switch: whether Quick Settings and the notification shade may blur. */
+    val isShadeBlurEnabled: StateFlow<Boolean>
+
+    /** [isBlurSupported] and [isShadeBlurEnabled]: whether the shade may blur right now. */
+    val isShadeBlurSupported: StateFlow<Boolean>
+
+    /** Whether notification row translucency is enabled via user setting. */
+    val isTranslucentSupported: StateFlow<Boolean>
+
+    /** Whether lockscreen notification translucency is enabled via user setting. */
+    val isLockscreenTranslucentSupported: StateFlow<Boolean>
+
+    @Deprecated("Will be removed once DepthControllerCleanup flag is launched.")
+    var blurAppliedListener: BlurAppliedListener?
+
+    /** true when tracking shade motion that might lead to a shade expansion. */
+    @Deprecated("Will be removed once DepthControllerCleanup flag is launched.")
+    val trackingShadeMotion: MutableStateFlow<Boolean>
+
+    /** Whether there is any active background blur currently. */
+    val hasBlursActive: MutableStateFlow<Boolean>
+
+    companion object {
+        /**
+         * Whether the `persist.sysui.disableBlur` is set, this is used to disable blur for tests.
+         */
+        @JvmStatic
+        fun isDisableBlurSysPropSet() = SystemProperties.getBoolean(DISABLE_BLUR_PROPERTY, false)
+
+        // property that can be used to disable the cross window blur for tests
+        private const val DISABLE_BLUR_PROPERTY = "persist.sysui.disableBlur"
+    }
+}
+
+@SysUISingleton
+class WindowRootViewBlurRepositoryImpl
+@Inject
+constructor(
+    crossWindowBlurListeners: CrossWindowBlurListeners,
+    @Main private val executor: Executor,
+    @Application private val scope: CoroutineScope,
+    @Application private val context: Context,
+) : WindowRootViewBlurRepository {
+
+    @Deprecated("Will be removed once DepthControllerCleanup flag is launched.")
+    override val trackingShadeMotion = MutableStateFlow(false)
+
+    @Deprecated("Will be removed once DepthControllerCleanup flag is launched.")
+    override val blurRequestedByShade = MutableStateFlow(0.0f)
+
+    @Deprecated("Will be removed once DepthControllerCleanup flag is launched.")
+    override val scaleRequestedByShade = MutableStateFlow(1.0f)
+
+    override val hasBlursActive = MutableStateFlow(false)
+
+    override val isBlurSupported: StateFlow<Boolean> =
+        combine(
+                conflatedCallbackFlow {
+                    val sendUpdate =
+                        Consumer<Boolean> { value: Boolean ->
+                            trySendWithFailureLogging(
+                                value,
+                                TAG,
+                                "unable to send blur enabled/disable state change",
+                            )
+                        }
+                    crossWindowBlurListeners.addListener(executor, sendUpdate)
+                    sendUpdate.accept(crossWindowBlurListeners.isCrossWindowBlurEnabled)
+                    awaitClose { crossWindowBlurListeners.removeListener(sendUpdate) }
+                },
+                ScreenRecordingBlurState.recordingActive,
+            ) { crossWindowBlurEnabled, recordingActive ->
+                isBlurAllowed() && crossWindowBlurEnabled && !recordingActive
+            }
+            .stateIn(scope, SharingStarted.Eagerly, false)
+
+    override val isShadeBlurEnabled: StateFlow<Boolean> = ShadeBlur.state(context)
+
+    override val isShadeBlurSupported: StateFlow<Boolean> =
+        combine(isShadeBlurEnabled, isBlurSupported) { enabled, supported -> enabled && supported }
+            .stateIn(scope, SharingStarted.Eagerly, false)
+
+    override val isTranslucentSupported: StateFlow<Boolean> =
+        conflatedCallbackFlow {
+            val sendUpdate = {
+                trySendWithFailureLogging(
+                    isTranslucentEnabled(),
+                    TAG,
+                    "unable to send notificationRowTransparency state change",
+                )
+            }
+            val observer =
+                object : ContentObserver(null) {
+                    override fun onChange(selfChange: Boolean) = sendUpdate()
+                }
+            val resolver = context.contentResolver
+            resolver.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.NOTIFICATION_ROW_TRANSPARENCY),
+                true,
+                observer,
+            )
+            sendUpdate()
+            awaitClose { resolver.unregisterContentObserver(observer) }
+        }
+        .stateIn(scope, SharingStarted.WhileSubscribed(), isTranslucentEnabled())
+
+    override val isLockscreenTranslucentSupported: StateFlow<Boolean> =
+        conflatedCallbackFlow {
+            val sendUpdate = {
+                trySendWithFailureLogging(
+                    isLockscreenTranslucentEnabled(),
+                    TAG,
+                    "unable to send notificationRowTransparency lockscreen state change",
+                )
+            }
+            val observer =
+                object : ContentObserver(null) {
+                    override fun onChange(selfChange: Boolean) = sendUpdate()
+                }
+            val resolver = context.contentResolver
+            resolver.registerContentObserver(
+                Settings.Secure.getUriFor(
+                    Settings.Secure.NOTIFICATION_ROW_TRANSPARENCY_LOCKSCREEN,
+                ),
+                true,
+                observer,
+            )
+            sendUpdate()
+            awaitClose { resolver.unregisterContentObserver(observer) }
+        }
+        .stateIn(scope, SharingStarted.WhileSubscribed(), isLockscreenTranslucentEnabled())
+
+    override var blurAppliedListener: BlurAppliedListener? = null
+
+    private fun isTranslucentEnabled(): Boolean =
+        Settings.Secure.getIntForUser(
+            context.contentResolver,
+            Settings.Secure.NOTIFICATION_ROW_TRANSPARENCY,
+            1,
+            UserHandle.USER_CURRENT,
+        ) == 1
+
+    private fun isLockscreenTranslucentEnabled(): Boolean =
+        Settings.Secure.getIntForUser(
+            context.contentResolver,
+            Settings.Secure.NOTIFICATION_ROW_TRANSPARENCY_LOCKSCREEN,
+            1, UserHandle.USER_CURRENT) == 1
+
+    private fun isBlurAllowed(): Boolean {
+        return ActivityManager.isHighEndGfx() && !isDisableBlurSysPropSet()
+    }
+
+    companion object {
+        const val TAG = "WindowRootViewBlurRepository"
+    }
+}

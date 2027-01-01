@@ -1,0 +1,370 @@
+/*
+ * Copyright (C) 2025 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.bouncer.ui.composable
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.overscroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.unit.dp
+import com.android.compose.animation.scene.ContentScope
+import com.android.compose.animation.scene.ElementKey
+import com.android.compose.animation.scene.UserAction
+import com.android.compose.animation.scene.UserActionResult
+import com.android.compose.layout.containerConfig
+import com.android.compose.layout.containerize
+import com.android.compose.modifiers.thenIf
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.systemui.Flags.focusAnythingOnBouncer2
+import com.android.systemui.bouncer.ui.BouncerColors.bouncerContainerColor
+import com.android.systemui.bouncer.ui.BouncerColors.surfaceColor
+import com.android.systemui.bouncer.ui.viewmodel.BouncerOverlayContentViewModel
+import com.android.systemui.bouncer.ui.viewmodel.BouncerUserActionsViewModel
+import com.android.systemui.bouncer.ui.viewmodel.FaceAuthRetryButtonViewModel
+import com.android.systemui.bouncer.ui.viewmodel.PasswordBouncerViewModel
+import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.qs.shared.style.GlassFade
+import com.android.systemui.qs.shared.style.LiquidGlassShade
+import com.android.systemui.qs.shared.style.LocalGlassBlurAlpha
+import com.android.systemui.qs.shared.style.glassBlurRegion
+import com.android.systemui.qs.shared.style.liquidGlassCosStyle
+import com.android.systemui.qs.shared.style.liquidGlassEnabled
+import com.android.systemui.qs.shared.style.rememberColorOsShade
+import com.android.systemui.scene.shared.model.Overlays
+import com.android.systemui.scene.ui.composable.Overlay
+import com.android.systemui.shade.rememberShadeBlur
+import com.android.systemui.statusbar.BlurUtils
+import com.android.systemui.statusbar.phone.SystemUIDialog
+import javax.inject.Inject
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+
+object Bouncer {
+    object Elements {
+        val Root = ElementKey("BouncerRoot")
+        val FullscreenScrim = ElementKey("BouncerFullscreenScrim")
+        val Background = ElementKey("BouncerBackground")
+        val ContainerBackground = ElementKey("BouncerContainerBackground")
+        val BottomButtons = ElementKey("BouncerBottomButtons")
+        val Content = ElementKey("BouncerContent")
+        val FaceAuthRetryButton = ElementKey("BouncerFaceAuthRetryButton")
+    }
+
+    object TestTags {
+        const val ROOT = "bouncer_root"
+    }
+}
+
+/** The bouncer overlay displays authentication challenges like PIN, password, or pattern. */
+@SysUISingleton
+class BouncerOverlay
+@Inject
+constructor(
+    private val actionsViewModelFactory: BouncerUserActionsViewModel.Factory,
+    private val contentViewModelFactory: BouncerOverlayContentViewModel.Factory,
+    private val dialogFactory: SystemUIDialog.Factory,
+    private val faceAuthRetryButtonViewModelFactory: FaceAuthRetryButtonViewModel.Factory,
+) : Overlay {
+    override val key = Overlays.Bouncer
+
+    private val _userActions = MutableStateFlow<Map<UserAction, UserActionResult>>(emptyMap())
+    override val userActions: Flow<Map<UserAction, UserActionResult>> = _userActions
+
+    override val alwaysCompose: Boolean = false
+
+    override suspend fun activate(): Nothing {
+        awaitCancellation()
+    }
+
+    @Composable
+    override fun ContentScope.Content(modifier: Modifier) {
+        val actionsViewModel =
+            rememberViewModel(traceName = "actionsViewModel", key = actionsViewModelFactory) {
+                actionsViewModelFactory.create()
+            }
+
+        LaunchedEffect(actionsViewModel) {
+            try {
+                actionsViewModel.actions.collect { _userActions.value = it }
+            } finally {
+                _userActions.value = emptyMap()
+            }
+        }
+
+        // The bouncer content can stay invisible after the transition reaches its end (passive
+        // auth delays it), and the window blur of the glass ignores the content alpha, so wait
+        // until no transition touches the bouncer.
+        val settled by
+            remember(layoutState) {
+                derivedStateOf {
+                    layoutState.currentTransitions.none { it.isTransitioningFromOrTo(key) }
+                }
+            }
+        val glassAlpha = remember { Animatable(0f) }
+        LaunchedEffect(settled) {
+            if (settled) glassAlpha.animateTo(1f, tween(GLASS_FADE_IN_MILLIS))
+            else glassAlpha.snapTo(0f)
+        }
+
+        GlassFade(alpha = { glassAlpha.value }) {
+            BouncerOverlay(
+                viewModel =
+                    rememberViewModel("BouncerOverlay") { contentViewModelFactory.create() },
+                dialogFactory = dialogFactory,
+                faceAuthRetryButtonViewModelFactory = faceAuthRetryButtonViewModelFactory,
+                modifier = modifier.element(Bouncer.Elements.Root),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContentScope.BouncerOverlay(
+    viewModel: BouncerOverlayContentViewModel,
+    dialogFactory: SystemUIDialog.Factory,
+    faceAuthRetryButtonViewModelFactory: FaceAuthRetryButtonViewModel.Factory,
+    modifier: Modifier = Modifier,
+) {
+    val isBlurSupported = viewModel.isBlurCurrentlySupported
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val containerLayout = calculateBouncerContainerLayout()
+    val isContainerized = containerLayout != null
+
+    // Color used for the full-screen scrim behind the containerized bouncer.
+    val fullscreenScrimColor = colorResource(com.android.internal.R.color.shade_panel_scrim)
+
+    // Color used for the bouncer background for the full-screen bouncer and the container
+    // background for the containerized bouncer. The content on Liquid Glass is white in both
+    // themes, see GlassBouncer.
+    val liquidGlass = liquidGlassEnabled()
+    val isOnLiquidGlass = liquidGlass && isBlurSupported
+    val backgroundColor =
+        remember(isBlurSupported, config, isContainerized, isOnLiquidGlass) {
+            val colors = if (isOnLiquidGlass) LiquidGlassShade.darkContext(context) else context
+            Color(
+                if (isContainerized) {
+                    colors.bouncerContainerColor(isBlurSupported)
+                } else {
+                    colors.surfaceColor(isBlurSupported)
+                }
+            )
+        }
+
+    // Under the ColorOS shade the bouncer over the lock screen shows the ColorOS bouncer glass under
+    // a black scrim. Read all on every composition, skipping one behind && moves the slots.
+    val colorOsShade = rememberColorOsShade()
+    val shadeBlur = rememberShadeBlur()
+    val cosStyle = liquidGlassCosStyle()
+    // Once, as the scene changes under the bouncer while it leaves.
+    val isOverShade = remember(viewModel) { viewModel.isOverShade }
+    val colorOsGlass = colorOsShade && shadeBlur && isBlurSupported && !isOverShade
+    val cosGlass = liquidGlass && cosStyle && shadeBlur && isBlurSupported
+
+    DisposableEffect(Unit) { onDispose { viewModel.onUiDestroyed() } }
+    val insets =
+        if (viewModel.authMethodViewModel is PasswordBouncerViewModel) {
+            WindowInsets.navigationBars.union(WindowInsets.ime)
+        } else {
+            // Don't make room for an IME that's still shown for an app behind the lockscreen.
+            WindowInsets.navigationBars
+        }
+    Box(
+        modifier
+            .fillMaxSize()
+            // Block pointer events from reaching overlay framework and dismissing Bouncer
+            .pointerInput(Unit) { detectTapGestures() }
+            .onKeyEvent(viewModel::onKeyEvent)
+            .thenIf(focusAnythingOnBouncer2()) {
+                Modifier.onFocusChanged { viewModel.onBouncerContentFocusChanged(it.hasFocus) }
+            }
+    ) {
+        if (colorOsGlass) {
+            ColorOsBouncerGlass()
+        } else if (cosGlass) {
+            CosBouncerGlass()
+        }
+        if (isContainerized) {
+            Box(
+                Modifier.element(Bouncer.Elements.FullscreenScrim)
+                    .fillMaxSize()
+                    .background(if (colorOsGlass) ColorOsBouncerScrim else fullscreenScrimColor)
+            )
+        }
+        Box(
+            Modifier.then(
+                if (isContainerized) {
+                    Modifier.containerize(containerConfig(), containerLayout, insets)
+                } else {
+                    Modifier.fillMaxSize()
+                }
+            )
+        ) {
+
+            // Background is defined in a separate Composable from BouncerContent to be able to
+            // animate it differently.
+            Background(
+                Modifier.testTag(Bouncer.Elements.Background.testTag),
+                color =
+                    if (colorOsGlass && !isContainerized) ColorOsBouncerScrim else backgroundColor,
+                isContainerized = isContainerized,
+                addShadow = viewModel.addShadow,
+            )
+
+            // Separate the bouncer content into a reusable composable that doesn't have any
+            // ContentScope dependencies
+            BouncerContent(
+                viewModel,
+                dialogFactory,
+                Modifier
+                    // TODO(b/393516240): Use the same sysuiResTag() as views instead.
+                    .testTag(Bouncer.Elements.Content.testTag)
+                    .overscroll(verticalOverscrollEffect)
+                    .sysuiResTag(Bouncer.TestTags.ROOT)
+                    .fillMaxSize()
+                    // No-op if containerization is enabled as insets will be already consumed.
+                    .windowInsetsPadding(insets),
+                isOnDarkGlass = colorOsGlass && !isContainerized,
+            )
+        }
+        if (viewModel.isFaceAuthRetryButtonSupported) {
+            FaceAuthRetryButton(
+                viewModelFactory = faceAuthRetryButtonViewModelFactory,
+                isOnWallpaperBackground = isContainerized,
+                modifier =
+                    Modifier.element(Bouncer.Elements.FaceAuthRetryButton)
+                        .align(Alignment.TopCenter)
+                        .padding(top = 36.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContentScope.Background(
+    modifier: Modifier = Modifier,
+    color: Color,
+    isContainerized: Boolean,
+    addShadow: Boolean,
+) {
+    val shape = if (isContainerized) MaterialTheme.shapes.extraLarge else RectangleShape
+    val elementKey =
+        if (isContainerized) Bouncer.Elements.ContainerBackground else Bouncer.Elements.Background
+    Box(
+        modifier
+            .element(elementKey)
+            .fillMaxSize()
+            .thenIf(addShadow) { Modifier.shadow(elevation = 6.dp, shape = shape) }
+            .background(color = color, shape = shape)
+    )
+}
+
+/** The ColorOS bouncer glass, which comes in and leaves with the bouncer's transition. */
+@Composable
+private fun ContentScope.ColorOsBouncerGlass() {
+    val shown = rememberBouncerVisibility()
+    val radius = with(LocalDensity.current) { ColorOsBouncerBlurRadius.roundToPx() }
+    // Not the fade of the bouncer's own glass, which waits for the transition to end.
+    CompositionLocalProvider(LocalGlassBlurAlpha provides shown) {
+        Spacer(
+            Modifier.fillMaxSize()
+                .glassBlurRegion(
+                    RectangleShape,
+                    material = BackgroundBlurDrawable.MATERIAL_BOUNCER,
+                    blurRadius = radius,
+                )
+        )
+    }
+}
+
+/**
+ * The COS glass of the window blur behind the bouncer. SurfaceFlinger gives that blur its dark tint
+ * from the first few pixels of radius on, long before the wallpaper looks blurred, so the bouncer
+ * draws the same glass itself and brings the tint in with the transition. It has the radius of the
+ * window blur, which lets both share one blur pass.
+ */
+@Composable
+private fun ContentScope.CosBouncerGlass() {
+    val radius = BlurUtils.shadeBlurRadius?.toInt() ?: 0
+    if (radius <= 0) return
+    CompositionLocalProvider(LocalGlassBlurAlpha provides rememberBouncerVisibility()) {
+        Spacer(
+            Modifier.fillMaxSize()
+                .glassBlurRegion(
+                    RectangleShape,
+                    material = BackgroundBlurDrawable.MATERIAL_PANEL_DARK,
+                    fadeRadius = true,
+                    blurRadius = radius,
+                    keepWhenFaded = true,
+                )
+        )
+    }
+}
+
+/** How much of the bouncer is there, which follows its transition. */
+@Composable
+internal fun ContentScope.rememberBouncerVisibility(): () -> Float =
+    remember(layoutState) {
+        {
+            val transition = layoutState.currentTransition
+            when {
+                transition == null || !transition.isTransitioningFromOrTo(Overlays.Bouncer) -> 1f
+                transition.toContent == Overlays.Bouncer -> transition.progress
+                else -> 1f - transition.progress
+            }
+        }
+    }
+
+private val ColorOsBouncerScrim = Color.Black.copy(alpha = 0.2f)
+private val ColorOsBouncerBlurRadius = 18.dp
+
+private const val GLASS_FADE_IN_MILLIS = 150

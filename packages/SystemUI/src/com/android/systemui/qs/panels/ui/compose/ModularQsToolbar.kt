@@ -1,0 +1,255 @@
+/*
+ * Copyright (C) 2026 Evolution X
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.android.systemui.qs.panels.ui.compose
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.compose.animation.Expandable
+import com.android.systemui.animation.Expandable as SystemUiExpandable
+import com.android.systemui.common.ui.compose.Icon as SystemUiIcon
+import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.cos.cosSpotLight
+import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
+import com.android.systemui.qs.panels.ui.viewmodel.toolbar.ToolbarViewModel
+import com.android.systemui.res.R
+
+private val EditButtonWidth = 62.dp
+private val EditButtonHeight = 34.dp
+private val ActionButtonSize = 48.dp
+internal val ModularQsSideToolbarWidth = ActionButtonSize
+private val RoundButtonSize = 40.dp
+private val ActionIconSize = 24.dp
+
+/** The row above the open panel with the editor, the settings and the power menu. */
+@Composable
+internal fun ModularQsToolbar(
+    viewModel: ToolbarViewModel,
+    modifier: Modifier = Modifier,
+    showEdit: Boolean = true,
+    showActions: Boolean = true,
+) {
+    val look = LocalModularQsLook.current.toolbar
+    val showDataUsage = LocalModularQsCustomization.current.showHeaderDataUsage
+    val showWeather = LocalModularQsCustomization.current.showHeaderWeather
+    val dataUsage by LocalModularDataUsage.current.collectAsStateWithLifecycle()
+    val editViewModel =
+        if (showEdit && showActions) {
+            rememberViewModel("ModularQsToolbar") { viewModel.editModeButtonViewModelFactory.create() }
+        } else {
+            null
+        }
+    val onEdit: (() -> Unit)? =
+        editViewModel?.let { vm -> { vm.onButtonClick() }.takeIf { vm.isEditButtonVisible } }
+    val isRound = look == ModularQsToolbarLook.ROUND
+    val usageText =
+        if (showDataUsage) {
+            val amount = dataUsage.internetUsage ?: dataUsage.wifiUsage ?: dataUsage.mobileUsage
+            val network =
+                dataUsage.internetNetworkName ?: dataUsage.wifiNetworkName ?: dataUsage.mobileNetworkName
+            when {
+                amount != null && network != null -> "$amount ($network)"
+                amount != null -> amount
+                else -> null
+            }
+        } else {
+            null
+        }
+    val hasLeadingInfo = usageText != null || showWeather
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (hasLeadingInfo) {
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (usageText != null) {
+                    Text(
+                        text = usageText,
+                        color = ModularQsColors.onPanel().copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (showWeather) {
+                    ModularQsWeather()
+                }
+            }
+            if (showActions) Spacer(Modifier.weight(1f))
+        } else if (showActions) {
+            when (look) {
+                ModularQsToolbarLook.OUTLINED_EDIT -> onEdit?.let { OutlinedEditButton(it) }
+                ModularQsToolbarLook.ROUND -> onEdit?.let { EditAction(it, isRound = true) }
+                ModularQsToolbarLook.TITLE ->
+                    if (showEdit) {
+                        Text(
+                            text = stringResource(R.string.harmony_control_centre),
+                            color = ModularQsColors.onPanel(),
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                    }
+                ModularQsToolbarLook.END -> Unit
+            }
+            Spacer(Modifier.weight(1f))
+        }
+        if (showActions) {
+            // The icons line up with the edge of the grid, not their touch targets.
+            val edge = if (isRound) 0.dp else (ActionButtonSize - ActionIconSize) / 2
+            Row(Modifier.offset(x = edge), Arrangement.spacedBy(if (isRound) 10.dp else 0.dp)) {
+                if (hasLeadingInfo || look == ModularQsToolbarLook.END || look == ModularQsToolbarLook.TITLE) {
+                    onEdit?.let { EditAction(it, isRound = isRound) }
+                }
+                viewModel.settingsButtonViewModel?.let {
+                    ToolbarAction(it, isRound, "settings_button_container")
+                }
+                ToolbarAction(viewModel.powerButtonViewModel, isRound, "pm_lite")
+            }
+        }
+    }
+}
+
+/** The buttons of [ModularQsToolbar] below each other, at the side of the panel in landscape. */
+@Composable
+internal fun ModularQsSideToolbar(viewModel: ToolbarViewModel, modifier: Modifier = Modifier) {
+    val editViewModel =
+        rememberViewModel("ModularQsSideToolbar") {
+            viewModel.editModeButtonViewModelFactory.create()
+        }
+    val isRound = LocalModularQsLook.current.toolbar == ModularQsToolbarLook.ROUND
+    Column(
+        modifier.width(ModularQsSideToolbarWidth),
+        Arrangement.spacedBy(if (isRound) 10.dp else 0.dp),
+        Alignment.CenterHorizontally,
+    ) {
+        if (editViewModel.isEditButtonVisible) {
+            EditAction({ editViewModel.onButtonClick() }, isRound)
+        }
+        viewModel.settingsButtonViewModel?.let {
+            ToolbarAction(it, isRound, "settings_button_container")
+        }
+        ToolbarAction(viewModel.powerButtonViewModel, isRound, "pm_lite")
+    }
+}
+
+@Composable
+private fun OutlinedEditButton(onClick: () -> Unit) {
+    Expandable(
+        color = Color.Transparent,
+        shape = CircleShape,
+        onClick = { onClick() },
+        modifier = Modifier.sysuiResTag("qs_edit_mode_button"),
+        useModifierBasedImplementation = true,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier.width(EditButtonWidth)
+                    .height(EditButtonHeight)
+                    .border(1.dp, ModularQsColors.onPanel().copy(alpha = .3f), CircleShape),
+        ) {
+            EditIcon(18.dp)
+        }
+    }
+}
+
+@Composable
+private fun EditIcon(size: Dp) {
+    Icon(
+        imageVector = Icons.Outlined.Edit,
+        contentDescription = stringResource(R.string.accessibility_quick_settings_edit),
+        tint = ModularQsColors.onPanel(),
+        modifier = Modifier.size(size),
+    )
+}
+
+@Composable
+private fun EditAction(onClick: () -> Unit, isRound: Boolean) {
+    ActionButton({ onClick() }, null, isRound, "qs_edit_mode_button") {
+        EditIcon(22.dp)
+    }
+}
+
+@Composable
+private fun ToolbarAction(
+    model: FooterActionsButtonViewModel,
+    isRound: Boolean,
+    tag: String,
+) {
+    ActionButton(model.onClick, model.onLongClick, isRound, tag) {
+        SystemUiIcon(
+            icon = model.icon,
+            tint = ModularQsColors.onPanel(),
+            modifier = Modifier.size(ActionIconSize),
+        )
+    }
+}
+
+@Composable
+private fun ActionButton(
+    onClick: (SystemUiExpandable) -> Unit,
+    onLongClick: ((SystemUiExpandable) -> Unit)?,
+    isRound: Boolean,
+    tag: String,
+    icon: @Composable () -> Unit,
+) {
+    val light =
+        if (isRound && LocalModularQsLook.current.cosTouch) Modifier.cosSpotLight(CircleShape)
+        else Modifier
+    val size = if (isRound) RoundButtonSize else ActionButtonSize
+    val button: @Composable () -> Unit = {
+        Expandable(
+            color = Color.Transparent,
+            shape = CircleShape,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            modifier = Modifier.sysuiResTag(tag),
+            useModifierBasedImplementation = true,
+            defaultMinSize = !isRound,
+        ) {
+            Box(Modifier.size(size).then(light), contentAlignment = Alignment.Center) { icon() }
+        }
+    }
+    if (!isRound) {
+        button()
+        return
+    }
+    // The surface is as large as the button, not its touch target. It is outside the expandable,
+    // which draws nothing while its dialog shows or closes.
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(size)
+                .modularSurface(CircleShape)
+                .background(ModularQsColors.surface(), CircleShape)
+        )
+        button()
+    }
+}

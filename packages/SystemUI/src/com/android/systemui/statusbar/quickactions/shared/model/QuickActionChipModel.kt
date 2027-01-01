@@ -1,0 +1,373 @@
+/*
+ * Copyright (C) 2025 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.statusbar.quickactions.shared.model
+
+import android.content.Context
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import androidx.compose.ui.unit.Dp
+import com.android.internal.util.lunaris.LunarisBarSettings
+import com.android.systemui.common.shared.model.ContentDescription
+import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
+import com.android.systemui.islandevents.model.LiveActivityInfo
+import com.android.systemui.media.controls.shared.MediaSeekBarStyle
+import com.android.systemui.statusbar.chips.ui.model.Chronometer
+import com.android.systemui.statusbar.quickactions.alarm.shared.model.AlarmPopupModel
+import com.android.systemui.statusbar.quickactions.flashlight.shared.model.FlashlightPopupModel
+import com.android.systemui.statusbar.quickactions.info.shared.model.InfoModel
+import com.android.systemui.statusbar.quickactions.livescore.shared.model.LiveScoreChipModel
+import com.android.systemui.statusbar.quickactions.media.shared.model.MediaControlChipModel
+import com.android.systemui.statusbar.quickactions.screenrecord.shared.model.ScreenRecordPopupModel
+import com.android.systemui.statusbar.quickactions.stopwatch.shared.model.StopwatchPopupModel
+import com.android.systemui.statusbar.quickactions.ui.compose.ChipColors
+import com.android.systemui.statusbar.quickactions.ui.viewmodel.QuickActionPopupViewModel
+import com.android.systemui.util.time.SystemClock
+
+/**
+ * Ids used to track different types of popup chips. Will be used to ensure only one chip is
+ * displaying its popup at a time.
+ */
+sealed class QuickActionChipId(val value: String) {
+    data class Utility(val cardId: String) : QuickActionChipId("Utility:$cardId")
+
+    data class SystemEvent(val eventId: String) : QuickActionChipId("SystemEvent:$eventId")
+
+    data class Info(val infoId: String) : QuickActionChipId("Info:$infoId")
+
+    data object MediaControl : QuickActionChipId("MediaControl")
+
+    data object ScreenRecord : QuickActionChipId("ScreenRecord")
+
+    data object LiveScore : QuickActionChipId("LiveScore")
+
+    data object Flashlight : QuickActionChipId("Flashlight")
+
+    data object Stopwatch : QuickActionChipId("Stopwatch")
+
+    data object Alarm : QuickActionChipId("Alarm")
+
+    data object AvControlsIndicator : QuickActionChipId("AvControlsIndicator")
+
+    data object ShareScreenPrivacyIndicator : QuickActionChipId("ShareScreenPrivacyIndicator")
+
+    data object AssistantIcon : QuickActionChipId("AssistantIcon")
+
+    data object ImeIndicator : QuickActionChipId("ImeIndicator")
+
+    data object ScreenRecording : QuickActionChipId("ScreenRecording")
+
+    data object ContextualCursor : QuickActionChipId("ContextualCursor")
+
+    data object Calendar : QuickActionChipId("Calendar")
+}
+
+/**
+ * Model for an optionally clickable icon that is displayed on the chip.
+ *
+ * @param isHighlighted shows a highlighted background around this icon
+ * @param tint whether the icon is tinted with the chip colors
+ */
+data class ChipIcon(
+    val icon: Icon,
+    val onClick: (() -> Unit)? = null,
+    val isHighlighted: Boolean = false,
+    val tint: Boolean = true,
+)
+
+/** Content displayed in the LaunchChip. */
+sealed class LaunchChipContent {
+    data class TextAsIcon(val text: String) : LaunchChipContent()
+
+    data class IconOnly(val icon: Icon) : LaunchChipContent()
+}
+
+/** Content displayed to the right of the PopupChip icons. */
+sealed class PopupChipContent {
+    data class Text(val text: String, val useTabularDigits: Boolean = false) : PopupChipContent()
+
+    data class IconOnly(val icon: Icon) : PopupChipContent()
+
+    data class Timer(val chronometer: Chronometer, val timeSource: SystemClock) : PopupChipContent()
+}
+
+enum class BluetoothBatteryComponent {
+    LeftEarbud,
+    RightEarbud,
+    Case,
+}
+
+data class BluetoothBatteryModel(
+    val label: String,
+    val level: Int,
+    val component: BluetoothBatteryComponent,
+    val isCharging: Boolean = false,
+)
+
+data class ChargingDetailModel(val label: String, val value: String, val unit: String)
+
+data class RecentAppModel(
+    val label: String,
+    val icon: Drawable?,
+    val onOpen: () -> Unit,
+    val onClose: () -> Unit,
+)
+
+data class NotificationReplyModel(
+    val label: String,
+    val isAvailable: () -> Boolean = { true },
+    val submit: (String) -> Boolean,
+)
+
+/** Rich popup contents associated with a status bar chip. */
+sealed interface PopupContentModel {
+    data class Utility(val card: LunarisBarSettings.Card) : PopupContentModel
+
+    data class Info(
+        val model: InfoModel,
+        val onOpen: (() -> Unit)? = null,
+        val onDismissAlert: (() -> Unit)? = null,
+    ) : PopupContentModel
+
+    data class SystemEvent(
+        val kind: SystemEventKind,
+        val title: String,
+        val text: String,
+        val actions:
+            List<com.android.systemui.statusbar.quickactions.popups.shared.model.PopupActionModel>,
+        val progress: Float? = null,
+        val callStartTimeMs: Long? = null,
+        val timerEndTimeMs: Long? = null,
+        val timerEndElapsedRealtimeMs: Long? = null,
+        val timerRemainingMs: Long? = null,
+        val timerOriginalDurationMs: Long? = null,
+        val timerPaused: Boolean = false,
+        val indeterminate: Boolean = false,
+        val isUpload: Boolean = false,
+        val hasTransferIcon: Boolean = false,
+        val icon: Icon? = null,
+        val appName: String? = null,
+        val prominentText: String? = null,
+        val pulse: Boolean = false,
+        val image: Icon? = null,
+        val bluetoothBatteries: List<BluetoothBatteryModel> = emptyList(),
+        val chargingDetails: List<ChargingDetailModel> = emptyList(),
+        val appIcon: Icon? = null,
+        val reply: NotificationReplyModel? = null,
+        val recordingStartTimeMs: Long? = null,
+        val recordingPausedDurationMs: Long = 0L,
+        val recordingPausedAtMs: Long? = null,
+        val live: LiveActivityInfo? = null,
+        val ringerMode: Int? = null,
+        val isFingerprintUnlock: Boolean = false,
+        val callPhoneNumber: String? = null,
+        val callContactUri: String? = null,
+        val callHasRealPhoto: Boolean = false,
+        val callHasCallerImage: Boolean = false,
+        val callRecordingActive: Boolean = false,
+        val callAudioRoute: Int? = null,
+        val callAudioMuted: Boolean? = null,
+        val isConnectAnimation: Boolean = false,
+        val recentApps: List<RecentAppModel> = emptyList(),
+    ) : PopupContentModel
+
+    data object None : PopupContentModel
+
+    data class Media(
+        val model: MediaControlChipModel,
+        val seekBarStyle: MediaSeekBarStyle = MediaSeekBarStyle.DEFAULT,
+        val useRedesignedMedia: Boolean = true,
+    ) : PopupContentModel
+
+    data class ScreenRecord(val model: ScreenRecordPopupModel) : PopupContentModel
+
+    data class LiveScore(val model: LiveScoreChipModel) : PopupContentModel
+
+    data class Flashlight(
+        val model: FlashlightPopupModel,
+        val hapticsViewModelFactory: SliderHapticsViewModel.Factory,
+    ) : PopupContentModel
+
+    data class Stopwatch(val model: StopwatchPopupModel) : PopupContentModel
+
+    data class Alarm(val model: AlarmPopupModel) : PopupContentModel
+}
+
+internal val PopupContentModel.isNotificationPopup: Boolean
+    get() = this is PopupContentModel.SystemEvent && kind == SystemEventKind.Notification
+
+internal val PopupContentModel.isWeatherAlertPopup: Boolean
+    get() = this is PopupContentModel.Info && model is InfoModel.WeatherAlert
+
+internal val PopupContentModel.isConnectPopup: Boolean
+    get() = this is PopupContentModel.SystemEvent && isConnectAnimation
+
+internal val PopupContentModel.isRecentAppsPopup: Boolean
+    get() = this is PopupContentModel.SystemEvent && kind == SystemEventKind.RecentApps
+
+internal val PopupContentModel.isAmbientPopup: Boolean
+    get() = isRecentAppsPopup || (this is PopupContentModel.Info && model.isAmbient)
+
+internal val QuickActionChipModel.PopupChip.dismissalKey: Any?
+    get() =
+        when (val content = popupContent) {
+            PopupContentModel.None -> null
+            is PopupContentModel.Utility ->
+                content.card.takeUnless { it.id == LUNARIS_BAR_HOME_CARD_ID }
+            is PopupContentModel.Info ->
+                when (val info = content.model) {
+                    is InfoModel.Weather -> info.condition
+                    is InfoModel.Calendar -> info
+                    is InfoModel.WeatherAlert,
+                    is InfoModel.Steps -> info.id
+                }
+            is PopupContentModel.Media ->
+                listOf(
+                    content.model.packageName,
+                    content.model.sourceUserId,
+                    content.model.songName?.toString(),
+                    content.model.artistName?.toString(),
+                )
+            is PopupContentModel.Alarm -> content.model.triggerTimeMs
+            is PopupContentModel.LiveScore -> content.model.key
+            is PopupContentModel.ScreenRecord,
+            is PopupContentModel.Flashlight,
+            is PopupContentModel.Stopwatch -> chipId
+            is PopupContentModel.SystemEvent ->
+                when (content.kind) {
+                    SystemEventKind.Notification,
+                    SystemEventKind.Unlock -> autoPopupRequest
+                    SystemEventKind.Bluetooth -> content.title
+                    SystemEventKind.NowPlaying -> content.title to content.text
+                    SystemEventKind.Ringer -> content.ringerMode
+                    SystemEventKind.Timer -> content.timerOriginalDurationMs
+                    SystemEventKind.Ongoing -> chipId to content.live?.content?.stage
+                    SystemEventKind.Charging,
+                    SystemEventKind.Hotspot,
+                    SystemEventKind.Vpn,
+                    SystemEventKind.Dnd,
+                    SystemEventKind.Call,
+                    SystemEventKind.Recording,
+                    SystemEventKind.RecentApps -> chipId
+                }
+        }
+
+internal val QuickActionChipModel.PopupChip.isUrgent: Boolean
+    get() = requiresFullIsland && !popupContent.isNotificationPopup
+
+internal val QuickActionChipModel.PopupChip.canSwipeDismissExpanded: Boolean
+    get() {
+        if (isUrgent || dismissalKey == null) return false
+        return when (val content = popupContent) {
+            is PopupContentModel.Flashlight,
+            is PopupContentModel.ScreenRecord,
+            PopupContentModel.None -> false
+            is PopupContentModel.SystemEvent ->
+                when (content.kind) {
+                    SystemEventKind.Recording,
+                    SystemEventKind.Call,
+                    SystemEventKind.Unlock,
+                    SystemEventKind.Notification -> false
+                    else -> true
+                }
+            else -> true
+        }
+    }
+
+internal const val LUNARIS_BAR_HOME_CARD_ID = "lunarisbar_home"
+
+internal fun QuickActionChipModel.PopupChip.withoutCalendarEntries():
+    QuickActionChipModel.PopupChip {
+    val info = popupContent as? PopupContentModel.Info ?: return this
+    val calendar = info.model as? InfoModel.Calendar ?: return this
+    return copy(popupContent = info.copy(model = calendar.copy(entries = emptyList())))
+}
+
+/** Model for individual status bar quick action chips. */
+sealed class QuickActionChipModel {
+    abstract val logName: String
+    abstract val chipId: QuickActionChipId
+
+    data class Hidden(override val chipId: QuickActionChipId, val shouldAnimate: Boolean = true) :
+        QuickActionChipModel() {
+        override val logName = "Hidden(id=$chipId, anim=$shouldAnimate)"
+    }
+
+    data class LaunchChip(
+        override val chipId: QuickActionChipId,
+        val chipContent: LaunchChipContent,
+        val onClick: (Context?) -> Unit = {},
+        val isSelected: Boolean = false,
+        val contentDescription: ContentDescription? = null,
+    ) : QuickActionChipModel() {
+        override val logName = "Launch(id=$chipId, selected=$isSelected)"
+    }
+
+    data class PopupChip(
+        override val chipId: QuickActionChipId,
+        val chipResId: String = chipId.value,
+        /** Icons shown on the chip when no specific hover behavior. */
+        val icons: List<ChipIcon>,
+        val chipContent: PopupChipContent? = null,
+        /** Determines the colors used for the chip. Defaults to system themed colors. */
+        val colors: ChipColors = ChipColors.SystemTheme,
+        val isPopupShown: Boolean = false,
+        val isPopupStacked: Boolean = false,
+        val togglePopup: (RectF) -> Unit = { _ -> },
+        val showPopup: () -> Unit = {},
+        val showStackedPopup: () -> Unit = {},
+        val hidePopup: () -> Unit = {},
+        val dismiss: () -> Unit = {},
+        val contentDescription: ContentDescription? = null,
+        val popupViewModelFactory: QuickActionPopupViewModel.Factory? = null,
+        val hoverIcons: List<ChipIcon>? = null,
+        val style: QuickActionChipStyle = QuickActionChipStyle.Default,
+        val startPadding: Dp? = null,
+        val endPadding: Dp? = null,
+        val popupContent: PopupContentModel = PopupContentModel.None,
+        /** Wall-clock start of an active call; null for ringing calls and other chips. */
+        val callStartTimeMs: Long? = null,
+        /** A new event revision requests one automatic expansion once the device is unlocked. */
+        val autoPopupRequest: Long? = null,
+        val autoPopupDurationMs: Long = 0L,
+        val onAutoPopupShown: () -> Unit = {},
+        val onPopupShown: () -> Unit = {},
+        val onPopupHidden: () -> Unit = {},
+        val sourcePackageName: String? = null,
+        val sourceUserId: Int? = null,
+        val sourceNotificationKey: String? = null,
+        val dismissNotification: (() -> Unit)? = null,
+        val notificationCount: Int? = null,
+        val onNotificationPopupReplyChanged: (Boolean) -> Unit = {},
+        val onNotificationPopupTouchChanged: (Boolean) -> Unit = {},
+        val requiresFullIsland: Boolean = false,
+    ) : QuickActionChipModel() {
+        override val logName = "Shown(id=$chipId, toggled=$isPopupShown)"
+    }
+}
+
+enum class QuickActionChipStyle {
+    Default,
+    DynamicHover,
+}
+
+val QuickActionChipModel.PopupChip.chipText: String?
+    get() = (chipContent as? PopupChipContent.Text)?.text
+
+/** The chip description as plain text, for the Lunaris Bar views that render it as a string. */
+val QuickActionChipModel.PopupChip.contentDescriptionText: String?
+    get() = (contentDescription as? ContentDescription.Loaded)?.description

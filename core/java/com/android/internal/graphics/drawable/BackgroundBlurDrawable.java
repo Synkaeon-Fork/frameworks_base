@@ -1,0 +1,621 @@
+/*
+ * Copyright (C) 2020 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.internal.graphics.drawable;
+
+import android.annotation.ColorInt;
+import android.annotation.NonNull;
+import android.annotation.Nullable;
+import android.annotation.UiThread;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.RenderNode;
+import android.graphics.Xfermode;
+import android.graphics.drawable.Drawable;
+import android.util.ArraySet;
+import android.util.Log;
+import android.util.LongSparseArray;
+import android.view.BlurRegion;
+import android.view.RoundedRectBlurRegion;
+import android.view.View;
+import android.view.ViewRootImpl;
+
+import com.android.internal.R;
+import com.android.internal.annotations.GuardedBy;
+import com.android.internal.annotations.VisibleForTesting;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+
+/**
+ * A drawable that keeps track of a blur region, pokes a hole under it, and propagates its state
+ * to SurfaceFlinger.
+ */
+public final class BackgroundBlurDrawable extends Drawable {
+
+    private static final String TAG = BackgroundBlurDrawable.class.getSimpleName();
+    private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
+
+    /** The region is blurred and nothing else, also while Liquid Glass is on. */
+    public static final int MATERIAL_PLAIN = -1;
+    /** The region is blurred, or glass of the style that is set while Liquid Glass is on. */
+    public static final int MATERIAL_NONE = 0;
+    /** ColorOS glass of a tile that is off, in the dark theme. */
+    public static final int MATERIAL_TILE_DARK = 1;
+    /** ColorOS glass of a tile that is on, in the dark theme. */
+    public static final int MATERIAL_TILE_ACTIVE_DARK = 2;
+    /** ColorOS glass of a tile that is off, in the light theme. */
+    public static final int MATERIAL_TILE_LIGHT = 3;
+    /** ColorOS glass of a tile that is on, in the light theme. */
+    public static final int MATERIAL_TILE_ACTIVE_LIGHT = 4;
+    /** ColorOS glass of a panel, in the dark theme. Drawn before the other materials. */
+    public static final int MATERIAL_PANEL_DARK = 5;
+    /** ColorOS glass of a panel, in the light theme. Drawn before the other materials. */
+    public static final int MATERIAL_PANEL_LIGHT = 6;
+    /** ColorOS glass of a card, in the dark theme. */
+    public static final int MATERIAL_CARD_DARK = 7;
+    /** ColorOS glass of a card, in the light theme. */
+    public static final int MATERIAL_CARD_LIGHT = 8;
+    /** ColorOS glass of a heads up, in the dark theme. */
+    public static final int MATERIAL_HEADS_UP_DARK = 9;
+    /** ColorOS glass of a heads up, in the light theme. */
+    public static final int MATERIAL_HEADS_UP_LIGHT = 10;
+    /** Neutral glass of a dock. */
+    public static final int MATERIAL_DOCK = 11;
+    /** ColorOS glass of the bouncer, a full screen region without a rim. */
+    public static final int MATERIAL_BOUNCER = 12;
+    /** The Liquid Glass of {@link #MATERIAL_NONE}, toned down over bright content. */
+    public static final int MATERIAL_GLASS_DIMMED = 13;
+    /** Glass on the dimmed backdrop of the shade, in the dark theme. Dimmed like the backdrop. */
+    public static final int MATERIAL_SHADE_TILE = 14;
+    /** Glass with a tone of its own right over an app or the wallpaper, for dark content. */
+    public static final int MATERIAL_FACE_LIGHT = 15;
+    /** Glass with a tone of its own right over an app or the wallpaper, for light content. */
+    public static final int MATERIAL_FACE_DARK = 16;
+    /** A card on {@link #MATERIAL_PANEL_DARK}. On the light panel it is a tile. */
+    public static final int MATERIAL_SHADE_CARD_DARK = 17;
+
+    private final Aggregator mAggregator;
+    private final RenderNode mRenderNode;
+    private final Paint mPaint = new Paint();
+    private final Path mRectPath = new Path();
+    private final float[] mCornerRadii = new float[8];
+
+    private boolean mVisible = true;
+
+    // Confined to UiThread. The values are copied into a BlurRegion, which lives on
+    // RenderThread to avoid interference with UiThread updates.
+    private int mBlurRadius;
+    private int mMaterial = MATERIAL_NONE;
+    private int mAlpha = 255;
+
+    // Do not update from UiThread. This holds the latest position for this drawable. It is used
+    // by the Aggregator from RenderThread to get the final position of the blur region sent to SF
+    private final Rect mRect = new Rect();
+    // This is called from a thread pool. The callbacks might come out of order w.r.t. the frame
+    // number, so we send a Runnable holding the actual update to the Aggregator. The Aggregator
+    // can apply the update on RenderThread when processing that same frame.
+    @VisibleForTesting
+    public final RenderNode.PositionUpdateListener mPositionUpdateListener =
+            new RenderNode.PositionUpdateListener() {
+            @Override
+            public void positionChanged(long frameNumber, int left, int top, int right,
+                    int bottom) {
+                mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
+                    mRect.set(left, top, right, bottom);
+                });
+            }
+
+            @Override
+            public void positionLost(long frameNumber) {
+                mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
+                    mRect.setEmpty();
+                });
+            }
+        };
+
+    private BackgroundBlurDrawable(Aggregator aggregator) {
+        mAggregator = aggregator;
+        mPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
+        mPaint.setColor(Color.TRANSPARENT);
+        mPaint.setAntiAlias(true);
+        mRenderNode = new RenderNode("BackgroundBlurDrawable");
+        mRenderNode.addPositionUpdateListener(mPositionUpdateListener);
+    }
+
+    @Override
+    public void draw(@NonNull Canvas canvas) {
+        if (mRectPath.isEmpty() || !isVisible() || getAlpha() == 0) {
+            return;
+        }
+
+        canvas.drawPath(mRectPath, mPaint);
+        if (canvas.isHardwareAccelerated()) {
+            canvas.drawRenderNode(mRenderNode);
+        }
+    }
+
+    /**
+     * Color that will be alpha blended on top of the blur.
+     */
+    public void setColor(@ColorInt int color) {
+        mPaint.setColor(color);
+    }
+
+    @Override
+    public boolean setVisible(boolean visible, boolean restart) {
+        boolean changed = super.setVisible(visible, restart);
+        if (changed) {
+            mVisible = visible;
+            mAggregator.onBlurDrawableUpdated(this);
+        }
+        return changed;
+    }
+
+    @Override
+    public void setAlpha(int alpha) {
+        if (mAlpha != alpha) {
+            mAlpha = alpha;
+            invalidateSelf();
+            mAggregator.onBlurDrawableUpdated(this);
+        }
+    }
+
+    @Override
+    public int getAlpha() {
+        return mAlpha;
+    }
+
+    /**
+     * Set the {@link Xfermode} for the drawable.
+     */
+    public void setXfermode(@Nullable Xfermode xfermode) {
+        mPaint.setXfermode(xfermode);
+    }
+
+    /**
+     * Blur radius in pixels.
+     */
+    public void setBlurRadius(int blurRadius) {
+        if (mBlurRadius != blurRadius) {
+            mBlurRadius = blurRadius;
+            invalidateSelf();
+            mAggregator.onBlurDrawableUpdated(this);
+        }
+    }
+
+    /**
+     * Sets the glass the region is drawn with by SurfaceFlinger, one of the {@code MATERIAL_*}
+     * values. {@link #MATERIAL_NONE} is what a region has by default.
+     */
+    public void setMaterial(int material) {
+        if (mMaterial != material) {
+            mMaterial = material;
+            invalidateSelf();
+            mAggregator.onBlurDrawableUpdated(this);
+        }
+    }
+
+    /**
+     * Returns the glass the region is drawn with.
+     */
+    public int getMaterial() {
+        return mMaterial;
+    }
+
+    /**
+     * Sets the corner radius, in degrees.
+     */
+    public void setCornerRadius(float cornerRadius) {
+        setCornerRadius(cornerRadius, cornerRadius, cornerRadius, cornerRadius);
+    }
+
+    /**
+     * Sets the corner radius in degrees.
+     * @param cornerRadiusTL top left radius.
+     * @param cornerRadiusTR top right radius.
+     * @param cornerRadiusBL bottom left radius.
+     * @param cornerRadiusBR bottom right radius.
+     */
+    public void setCornerRadius(float cornerRadiusTL, float cornerRadiusTR, float cornerRadiusBL,
+            float cornerRadiusBR) {
+        setCornerRadius(cornerRadiusTL, cornerRadiusTL, cornerRadiusTR, cornerRadiusTR,
+                cornerRadiusBL, cornerRadiusBL, cornerRadiusBR, cornerRadiusBR);
+    }
+
+    /**
+     * Sets the corner radius in degrees.
+     * @param cornerRadiusTLX top left radius X.
+     * @param cornerRadiusTLY top left radius Y.
+     * @param cornerRadiusTRX top right radius X.
+     * @param cornerRadiusTRY top right radius Y.
+     * @param cornerRadiusBLX bottom left radius X.
+     * @param cornerRadiusBLY bottom left radius Y.
+     * @param cornerRadiusBRX bottom right radius X.
+     * @param cornerRadiusBRY bottom right radius Y.
+     */
+    public void setCornerRadius(float cornerRadiusTLX, float cornerRadiusTLY,
+            float cornerRadiusTRX, float cornerRadiusTRY, float cornerRadiusBLX,
+            float cornerRadiusBLY, float cornerRadiusBRX, float cornerRadiusBRY) {
+        if (mCornerRadii[0] != cornerRadiusTLX
+                || mCornerRadii[1] != cornerRadiusTLY
+                || mCornerRadii[2] != cornerRadiusTRX
+                || mCornerRadii[3] != cornerRadiusTRY
+                || mCornerRadii[4] != cornerRadiusBLX
+                || mCornerRadii[5] != cornerRadiusBLY
+                || mCornerRadii[6] != cornerRadiusBRX
+                || mCornerRadii[7] != cornerRadiusBRY) {
+            mCornerRadii[0] = cornerRadiusTLX;
+            mCornerRadii[1] = cornerRadiusTLY;
+            mCornerRadii[2] = cornerRadiusTRX;
+            mCornerRadii[3] = cornerRadiusTRY;
+            mCornerRadii[4] = cornerRadiusBLX;
+            mCornerRadii[5] = cornerRadiusBLY;
+            mCornerRadii[6] = cornerRadiusBRX;
+            mCornerRadii[7] = cornerRadiusBRY;
+            updatePath();
+            invalidateSelf();
+            mAggregator.onBlurDrawableUpdated(this);
+        }
+    }
+
+    @Override
+    public void setBounds(int left, int top, int right, int bottom) {
+        super.setBounds(left, top, right, bottom);
+        mRenderNode.setPosition(left, top, right, bottom);
+        updatePath();
+    }
+
+    private void updatePath() {
+        mRectPath.reset();
+        // The path follows the geometry only. draw() and the aggregator already skip a hidden or
+        // clear drawable, and setAlpha() and setVisible() do not rebuild the path, so a path left
+        // empty while hidden would stay empty after the drawable is shown again.
+        Rect bounds = getBounds();
+        // mCornerRadii is TL, TR, BL, BR; addRoundRect wants TL, TR, BR, BL.
+        final float[] pathRadii = {
+                mCornerRadii[0], mCornerRadii[1], mCornerRadii[2], mCornerRadii[3],
+                mCornerRadii[6], mCornerRadii[7], mCornerRadii[4], mCornerRadii[5]};
+        mRectPath.addRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom, pathRadii,
+                Path.Direction.CW);
+    }
+
+    @Override
+    public void setColorFilter(@Nullable ColorFilter colorFilter) {
+        throw new IllegalArgumentException("not implemented");
+    }
+
+    @Override
+    public int getOpacity() {
+        return PixelFormat.TRANSLUCENT;
+    }
+
+    @Override
+    public String toString() {
+        return "BackgroundBlurDrawable{"
+            + "blurRadius=" + mBlurRadius
+            + ", material=" + mMaterial
+            + ", corners=" + Arrays.toString(mCornerRadii)
+            + ", alpha=" + mAlpha
+            + ", visible=" + mVisible
+            + "}";
+    }
+
+    /**
+     * Responsible for keeping track of all blur regions of a {@link ViewRootImpl} and posting a
+     * message when it's time to propagate them.
+     */
+    public static final class Aggregator {
+        private final Object mRtLock = new Object();
+        // Maintains a list of all *visible* blur drawables. Confined to  UI thread.
+        // Kept in insertion order: that is the order the regions are sent to the compositor, which
+        // draws a later region over an earlier one. A drawable that becomes visible later (e.g. a
+        // child added after its parent) therefore ends up on top of the ones registered before it.
+        // A drawable that is hidden and shown again is re-appended, i.e. moves to the top.
+        private final LinkedHashSet<BackgroundBlurDrawable> mDrawables = new LinkedHashSet<>();
+        @GuardedBy("mRtLock")
+        private final LongSparseArray<ArrayList<Runnable>> mFrameRtUpdates =
+                new LongSparseArray<>();
+        // Hash of the positions last sent.
+        @GuardedBy("mRtLock")
+        private int mLastPositions = 0;
+        // Whether the next frame sends the regions even if nothing changed in them.
+        @GuardedBy("mRtLock")
+        private boolean mResend = false;
+        @GuardedBy("mRtLock")
+        private long mLastFrameNumber = 0;
+        @GuardedBy("mRtLock")
+        private BackgroundBlurDrawable[] mLastFrameDrawables = new BackgroundBlurDrawable[0];
+        @GuardedBy("mRtLock")
+        private BlurRegion[] mLastFrameBlurRegions = new BlurRegion[0];
+        private final ViewRootImpl mViewRoot;
+        private BackgroundBlurDrawable[] mDrawablesForFrame = new BackgroundBlurDrawable[0];
+        private BlurRegion[] mBlurRegionsForFrame = new BlurRegion[0];
+        private boolean mHasUiUpdates;
+
+        public Aggregator(ViewRootImpl viewRoot) {
+            mViewRoot = viewRoot;
+        }
+
+        /**
+         * Creates a blur region with default radius.
+         */
+        public BackgroundBlurDrawable createBackgroundBlurDrawable(Context context) {
+            BackgroundBlurDrawable drawable = new BackgroundBlurDrawable(this);
+            drawable.setBlurRadius(context.getResources().getDimensionPixelSize(
+                    R.dimen.default_background_blur_radius));
+            return drawable;
+        }
+
+        /**
+         * Called when a BackgroundBlurDrawable has been updated
+         */
+        @UiThread
+        void onBlurDrawableUpdated(BackgroundBlurDrawable drawable) {
+            final boolean shouldBeDrawn =
+                    drawable.mAlpha > 0 && drawable.mBlurRadius > 0 && drawable.mVisible;
+            final boolean isDrawn = mDrawables.contains(drawable);
+            if (shouldBeDrawn) {
+                mHasUiUpdates = true;
+                if (!isDrawn) {
+                    mDrawables.add(drawable);
+                    if (DEBUG) {
+                        Log.d(TAG, "Add " + drawable);
+                    }
+                } else {
+                    if (DEBUG) {
+                        Log.d(TAG, "Update " + drawable);
+                    }
+                }
+            } else if (!shouldBeDrawn && isDrawn) {
+                mHasUiUpdates = true;
+                mDrawables.remove(drawable);
+                if (DEBUG) {
+                    Log.d(TAG, "Remove " + drawable);
+                }
+            }
+
+            if (mHasUiUpdates && mViewRoot.getView() != null) {
+                mViewRoot.getView().invalidate();
+            }
+        }
+
+        /** Called for each rendered content frame. */
+        @UiThread
+        public void onFrameDraw() {
+            final boolean hasUiUpdates = hasUpdates();
+
+            if (hasUiUpdates || hasRegions()) {
+                updateSnapshotsForRT();
+                final BackgroundBlurDrawable[] drawablesForNextFrame =
+                        getDrawablesSnapshotForRT();
+                final BlurRegion[] blurRegionsForNextFrame = getBlurRegionsCopyForRT();
+
+                mViewRoot.registerRtFrameCallback(frame -> {
+                    synchronized (mRtLock) {
+                        mLastFrameNumber = frame;
+                        mLastFrameDrawables = drawablesForNextFrame;
+                        mLastFrameBlurRegions = blurRegionsForNextFrame;
+                        final boolean resend = mResend;
+                        mResend = false;
+                        handleDispatchBlurTransactionLocked(
+                                frame, drawablesForNextFrame, blurRegionsForNextFrame,
+                                hasUiUpdates || resend);
+                    }
+                });
+            }
+        }
+
+        // Called from a thread pool
+        void onRenderNodePositionChanged(long frameNumber, Runnable update) {
+            // One of the blur region's position has changed, so we have to send an updated list
+            // of blur regions to SurfaceFlinger for this frame.
+            synchronized (mRtLock) {
+                // In the order they came, the last position of a drawable is the one that counts.
+                ArrayList<Runnable> frameRtUpdates = mFrameRtUpdates.get(frameNumber);
+                if (frameRtUpdates == null) {
+                    frameRtUpdates = new ArrayList<>();
+                    mFrameRtUpdates.put(frameNumber, frameRtUpdates);
+                }
+                frameRtUpdates.add(update);
+
+                // No regions were sent yet when the frame callback has not run; the update then
+                // stays queued for the next frame.
+                if (mLastFrameNumber == frameNumber && mLastFrameBlurRegions != null) {
+                    // The transaction for this frame has already been sent, so we have to manually
+                    // trigger sending a transaction here in order to apply this position update
+                    handleDispatchBlurTransactionLocked(frameNumber, mLastFrameDrawables,
+                            mLastFrameBlurRegions, true);
+                }
+            }
+
+        }
+
+        /**
+         * @return true if there are any updates that need to be sent to SF
+         */
+        @UiThread
+        public boolean hasUpdates() {
+            return mHasUiUpdates;
+        }
+
+        /**
+         * @return true if there are any visible blur regions
+         */
+        @UiThread
+        public boolean hasRegions() {
+            return mDrawables.size() > 0;
+        }
+
+        /**
+         * Updates the drawables snapshot and blur regions copy for RenderThread if there are
+         * UI updates, and clears the UI update flag.
+         */
+        private static final RectF EMPTY_RECT_F = new RectF();
+
+        @UiThread
+        @VisibleForTesting
+        public void updateSnapshotsForRT() {
+            if (mHasUiUpdates) {
+                final int size = mDrawables.size();
+                mDrawablesForFrame = new BackgroundBlurDrawable[size];
+                mBlurRegionsForFrame = new BlurRegion[size];
+                int i = 0;
+                for (BackgroundBlurDrawable drawable : mDrawables) {
+                    mDrawablesForFrame[i] = drawable;
+                    mBlurRegionsForFrame[i] = new RoundedRectBlurRegion(EMPTY_RECT_F,
+                            drawable.mCornerRadii, drawable.mAlpha / 255f, drawable.mBlurRadius);
+                    mBlurRegionsForFrame[i].setMaterial(drawable.mMaterial);
+                    i++;
+                }
+                mHasUiUpdates = false;
+            }
+        }
+
+        /**
+         * Returns a snapshot of all currently visible {@link BackgroundBlurDrawable}s for
+         * RenderThread.
+         *
+         * <p>Note that the drawable instances themselves are not deep-copied. This is thread-safe
+         * because UI-mutable properties (blur radius, alpha) are separately deep-copied into
+         * {@link BlurRegion}s via {@link #getBlurRegionsCopyForRT()}, while RenderThread only
+         * accesses {@code mRect}, which is updated strictly on RenderThread itself.
+         *
+         * @return an array of all currently visible {@link BackgroundBlurDrawable}s for
+         * RenderThread
+         */
+        @UiThread
+        public BackgroundBlurDrawable[] getDrawablesSnapshotForRT() {
+            return mDrawablesForFrame;
+        }
+
+        /**
+         * @return an array of BlurRegions, which are holding a copy of the information in
+         *         all the currently visible BackgroundBlurDrawables
+         */
+        @UiThread
+        public BlurRegion[] getBlurRegionsCopyForRT() {
+            return mBlurRegionsForFrame;
+        }
+
+        /**
+         * Called on RenderThread.
+         *
+         * @return true if it is necessary to send an update to Sf this frame
+         */
+        @GuardedBy("mRtLock")
+        @VisibleForTesting
+        public ArrayList<BlurRegion> getBlurRegionsForFrameLocked(long frameNumber,
+                BackgroundBlurDrawable[] drawablesForFrame,
+                BlurRegion[] blurRegionsForFrame, boolean forceUpdate) {
+            if (!forceUpdate && (mFrameRtUpdates.size() == 0
+                        || mFrameRtUpdates.keyAt(0) > frameNumber)) {
+                return null;
+            }
+
+            // mFrameRtUpdates holds position updates coming from a thread pool span from
+            // RenderThread. At this point, all position updates for frame frameNumber should
+            // have been added to mFrameRtUpdates.
+            // Here, we apply all updates for frames <= frameNumber in case some previous update
+            // has been missed. This also protects mFrameRtUpdates from memory leaks.
+            while (mFrameRtUpdates.size() != 0 && mFrameRtUpdates.keyAt(0) <= frameNumber) {
+                final ArrayList<Runnable> frameUpdates = mFrameRtUpdates.valueAt(0);
+                mFrameRtUpdates.removeAt(0);
+                for (int i = 0; i < frameUpdates.size(); i++) {
+                    frameUpdates.get(i).run();
+                }
+            }
+
+            final int size = drawablesForFrame.length;
+            if (DEBUG) {
+                Log.d(TAG, "Might dispatch blur regions, regions count: "
+                        + blurRegionsForFrame.length + ", drawables count: "
+                        + size);
+            }
+            ArrayList<BlurRegion> filteredBlurRegions =
+                    new ArrayList<>(size);
+            for (int i = 0; i < size; i++) {
+                BackgroundBlurDrawable drawable = drawablesForFrame[i];
+                BlurRegion blurRegion = blurRegionsForFrame[i];
+                if (!drawable.mRect.isEmpty() && blurRegion != null) {
+                    // UI thread copied the style attributes (radius, alpha) into blurRegion;
+                    // now on RenderThread, update its bounds with the latest mRect position.
+                    RoundedRectBlurRegion roundedRectRegion = (RoundedRectBlurRegion) blurRegion;
+                    roundedRectRegion.setBounds(new RectF(drawable.mRect));
+                    filteredBlurRegions.add(roundedRectRegion);
+                    if (DEBUG) {
+                        Log.d(TAG, "Region: bounds=" + roundedRectRegion.getBounds()
+                                + " radius=" + roundedRectRegion.getBlurRadius()
+                                + " alpha=" + roundedRectRegion.getAlpha()
+                                + " corners=" + java.util.Arrays.toString(
+                                        roundedRectRegion.getCornerRadii()));
+                    }
+                }
+            }
+            if (DEBUG) {
+                Log.d(TAG, "Dispatching " + filteredBlurRegions.size() + " blur regions:");
+            }
+
+            return filteredBlurRegions;
+        }
+
+        /**
+         * Dispatch all blur regions if there are any ui or position updates for that frame.
+         */
+        @GuardedBy("mRtLock")
+        private void handleDispatchBlurTransactionLocked(long frameNumber,
+                BackgroundBlurDrawable[] drawables, BlurRegion[] blurRegions,
+                boolean forceUpdate) {
+            ArrayList<BlurRegion> filteredBlurRegions =
+                    getBlurRegionsForFrameLocked(frameNumber, drawables, blurRegions, forceUpdate);
+            if (filteredBlurRegions != null) {
+                mViewRoot.dispatchBlurRegions(filteredBlurRegions, frameNumber);
+                resendIfMovedLocked(drawables);
+            }
+        }
+
+        /**
+         * Sends the regions again with the frame after a move. Nothing draws after the last one,
+         * so regions that missed it would stay where they were until something else changes them.
+         */
+        @GuardedBy("mRtLock")
+        private void resendIfMovedLocked(BackgroundBlurDrawable[] drawables) {
+            int positions = 1;
+            for (BackgroundBlurDrawable drawable : drawables) {
+                positions = 31 * positions + drawable.mRect.hashCode();
+            }
+            if (mLastPositions == positions) {
+                return;
+            }
+            mLastPositions = positions;
+            mResend = true;
+            final View view = mViewRoot.getView();
+            if (view != null) {
+                view.postInvalidateOnAnimation();
+            }
+        }
+    }
+}

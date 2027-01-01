@@ -1,0 +1,156 @@
+/*
+ * Copyright (C) 2024 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.keyguard.domain.interactor
+
+import android.os.DeadObjectException
+import android.os.RemoteException
+import com.android.app.tracing.coroutines.launchTraced as launch
+import com.android.internal.policy.IKeyguardStateCallback
+import com.android.systemui.CoreStartable
+import com.android.systemui.Flags.keyguardStateCallbackStartableRefactor
+import com.android.systemui.bouncer.domain.interactor.SimBouncerInteractor
+import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.keyguard.DismissCallbackRegistry
+import com.android.systemui.keyguard.shared.model.KeyguardState
+import com.android.systemui.scene.shared.flag.SceneContainerFlag
+import com.android.systemui.user.domain.interactor.SelectedUserInteractor
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withContext
+
+/**
+ * Updates KeyguardStateCallbacks provided to KeyguardService with KeyguardTransitionInteractor
+ * state.
+ *
+ * This borrows heavily from [KeyguardStateCallbackStartable], which requires Flexiglass. This class
+ * can be removed after Flexiglass launches.
+ */
+@Deprecated("No longer used when FLAG_KEYGUARD_STATE_CALLBACK_STARTABLE_REFACTOR is enabled")
+@SysUISingleton
+class KeyguardStateCallbackInteractor
+@Inject
+constructor(
+    @Application private val applicationScope: CoroutineScope,
+    @Background private val backgroundDispatcher: CoroutineDispatcher,
+    private val selectedUserInteractor: SelectedUserInteractor,
+    private val keyguardTransitionInteractor: KeyguardTransitionInteractor,
+    private val trustInteractor: TrustInteractor,
+    private val simBouncerInteractor: SimBouncerInteractor,
+    private val dismissCallbackRegistry: DismissCallbackRegistry,
+    private val wmLockscreenVisibilityInteractor: WindowManagerLockscreenVisibilityInteractor,
+) : CoreStartable {
+    private val callbacks = mutableListOf<IKeyguardStateCallback>()
+
+    /** Last showing state sent to [callbacks]. Guarded by [callbacks]. */
+    private var lastShowing: Boolean? = null
+
+    override fun start() {
+        if (!SceneContainerFlag.isEnabled || keyguardStateCallbackStartableRefactor()) {
+            return
+        }
+
+        applicationScope.launch {
+            wmLockscreenVisibilityInteractor.lockscreenVisibility.collect { (visible, _) ->
+                withContext(backgroundDispatcher) {
+                    synchronized(callbacks) {
+                        lastShowing = visible
+                        val iterator = callbacks.iterator()
+                        while (iterator.hasNext()) {
+                            val callback = iterator.next()
+                            try {
+                                callback.onShowingStateChanged(
+                                    visible,
+                                    selectedUserInteractor.getSelectedUserId(),
+                                )
+                                callback.onInputRestrictedStateChanged(visible)
+
+                                if (!visible) {
+                                    dismissCallbackRegistry.notifyDismissSucceeded()
+                                }
+                            } catch (e: RemoteException) {
+                                if (e is DeadObjectException) {
+                                    iterator.remove()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        applicationScope.launch {
+            trustInteractor.isTrusted.collect { isTrusted ->
+                withContext(backgroundDispatcher) {
+                    synchronized(callbacks) {
+                        val iterator = callbacks.iterator()
+                        while (iterator.hasNext()) {
+                            val callback = iterator.next()
+                            try {
+                                callback.onTrustedChanged(isTrusted)
+                            } catch (e: RemoteException) {
+                                if (e is DeadObjectException) {
+                                    iterator.remove()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        applicationScope.launch {
+            simBouncerInteractor.isAnySimSecure.collect { isSimSecured ->
+                withContext(backgroundDispatcher) {
+                    synchronized(callbacks) {
+                        val iterator = callbacks.iterator()
+                        while (iterator.hasNext()) {
+                            val callback = iterator.next()
+                            try {
+                                callback.onSimSecureStateChanged(isSimSecured)
+                            } catch (e: RemoteException) {
+                                if (e is DeadObjectException) {
+                                    iterator.remove()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun addCallback(callback: IKeyguardStateCallback) {
+        SceneContainerFlag.isUnexpectedlyInLegacyMode()
+        synchronized(callbacks) {
+            callbacks.add(callback)
+
+            // Send initial values to new callbacks.
+            lastShowing?.let { isShowing ->
+                callback.onShowingStateChanged(
+                    isShowing,
+                    selectedUserInteractor.getSelectedUserId(),
+                )
+                callback.onInputRestrictedStateChanged(isShowing)
+            }
+            callback.onTrustedChanged(trustInteractor.isTrusted.value)
+            callback.onSimSecureStateChanged(simBouncerInteractor.isAnySimSecure.value)
+        }
+    }
+}

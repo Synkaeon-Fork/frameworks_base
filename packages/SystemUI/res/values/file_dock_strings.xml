@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_dock_title">File Dock</string>
+    <string name="file_dock_handle_description">Open File Dock</string>
+    <string name="file_dock_drop_here">Drop to save</string>
+    <string name="file_dock_empty">Drag text, images or files onto the dock edge to keep them here</string>
+    <string name="file_dock_hint">Tap to copy · Hold to drag into an app</string>
+    <string name="file_dock_paste">Add from clipboard</string>
+    <string name="file_dock_clear_all">Clear all</string>
+    <string name="file_dock_close">Close</string>
+    <string name="file_dock_remove">Remove</string>
+    <string name="file_dock_text_item">Text</string>
+    <string name="file_dock_copied">Copied to clipboard</string>
+    <string name="file_dock_clipboard_empty">Clipboard is empty</string>
+    <plurals name="file_dock_added">
+        <item quantity="one">Added %d item to File Dock</item>
+        <item quantity="other">Added %d items to File Dock</item>
+    </plurals>
+    <string name="file_dock_add_failed">Couldn\'t add to File Dock</string>
+</resources>

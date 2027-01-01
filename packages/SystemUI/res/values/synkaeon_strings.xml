@@ -1,0 +1,465 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Evolution X
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Flashlight Strength -->
+    <string name="flashlight_strength_title">Flashlight Strength</string>
+    <string name="flashlight_strength_turn_off">Turn off</string>
+    <string name="flashlight_strength_turn_on">Turn on</string>
+
+    <!-- Text while recognizing face -->
+    <string name="face_unlock_recognizing">Recognizing face...</string>
+
+    <!-- Statusbar Icons -->
+    <string name="status_bar_call_strength">Call strength</string>
+    <string name="status_bar_data_saver">Data saver</string>
+    <string name="status_bar_nfc">NFC</string>
+    <string name="status_bar_roaming">Roaming indicator</string>
+
+    <!-- Name of the HD calling status bar icon. -->
+    <string name="status_bar_hd_calling">HD calling (VoLTE/VoNR)</string>
+    <!-- Name of the VoWiFi status bar icon. -->
+    <string name="status_bar_vowifi">Wi-Fi calling (VoWiFi)</string>
+
+    <!-- Data disabled icon -->
+    <string name="data_disabled_icon_title">Data disabled icon</string>
+
+    <!-- 4G icon -->
+    <string name="show_fourg_icon_title">4G icon</string>
+
+    <!-- WiFi Standard icon -->
+    <string name="wifi_standard_icon_title">WiFi standard</string>
+
+    <!-- Privacy Indicator -->
+    <string name="mic_camera_privacy_indicator_title">Mic and camera privacy indicator</string>
+    <string name="location_privacy_indicator_title">Location privacy indicator</string>
+    <string name="projection_privacy_indicator_title">Media projection privacy indicator</string>
+
+    <!-- QuickSettings: InternetDialog: Summary for how many devices are connected to the hotspot [CHAR LIMIT=NONE] -->
+    <plurals name="quick_settings_internet_hotspot_summary_num_devices">
+        <item quantity="one">%d device connected</item>
+        <item quantity="other">%d devices connected</item>
+    </plurals>
+
+    <!-- 5G toggle in Internet Dialog -->
+    <string name="enable_fiveg">Enable 5G</string>
+
+    <!-- Sound QS Tile -->
+    <string name="quick_settings_sound_label">Sound</string>
+    <string name="quick_settings_sound_ring">Ring</string>
+    <string name="quick_settings_sound_vibrate">Vibrate</string>
+    <string name="quick_settings_sound_mute">Mute</string>
+
+    <!-- DataSwitch Tile -->
+    <string name="qs_data_switch_label">Switch data card</string>
+
+    <!-- Volume panel QS tile -->
+    <string name="quick_settings_volume_panel_label">Volume panel</string>
+
+    <!-- Language toggle tile -->
+    <string name="quick_settings_locale_label">Language</string>
+    <string name="quick_settings_locale_more_locales_toast">Configure multiple languages first</string>
+
+    <!-- Preferred network tile -->
+    <string name="quick_settings_preferred_network_label">Preferred network</string>
+    <string name="quick_settings_preferred_network_unsupported">Unsupported</string>
+
+    <!-- Refresh Rate Tile -->
+    <string name="refresh_rate_tile_label">Refresh rate</string>
+    <string name="auto_mode_label">Auto</string>
+
+    <!-- Compass QS Tile -->
+    <string name="quick_settings_compass_label">Compass</string>
+    <string name="quick_settings_compass_value"><xliff:g id="degrees">%1$.0f</xliff:g>\u00b0 <xliff:g id="direction">%2$s</xliff:g></string>
+    <string name="quick_settings_compass_init">Initializing\u2026</string>
+    <string name="quick_settings_compass_N">N</string>
+    <string name="quick_settings_compass_NE">NE</string>
+    <string name="quick_settings_compass_E">E</string>
+    <string name="quick_settings_compass_SE">SE</string>
+    <string name="quick_settings_compass_S">S</string>
+    <string name="quick_settings_compass_SW">SW</string>
+    <string name="quick_settings_compass_W">W</string>
+    <string name="quick_settings_compass_NW">NW</string>
+
+    <!-- Screenshot Tile -->
+    <string name="screenshot_long_press">Long press - selected region</string>
+
+    <!-- CPUInfo tile -->
+    <string name="quick_settings_cpuinfo_label">CPU Info</string>
+
+    <!-- FPS Info tile -->
+    <string name="quick_settings_fpsinfo_label">FPS Info</string>
+
+    <!-- FPS view text placeholder -->
+    <string name="fps_text_placeholder">FPS: <xliff:g id="fps" example="90">%1$d</xliff:g></string>
+
+    <!-- Autobrightness tile -->
+    <string name="quick_settings_autobrightness_label">Auto brightness</string>
+
+    <!-- VPN tethering QS tile -->
+    <string name="vpn_tethering_label">VPN tethering</string>
+    <string name="vpn_tethering_changed_off">VPN tethering turned off.</string>
+    <string name="vpn_tethering_changed_on">VPN tethering turned on.</string>
+
+    <!-- Status bar network traffic monitor strings -->
+    <string name="kilobitspersecond_short">kb/s</string>
+    <string name="megabitspersecond_short">Mb/s</string>
+    <string name="gigabitspersecond_short">Gb/s</string>
+    <string name="kilobytespersecond_short">kB/s</string>
+    <string name="megabytespersecond_short">MB/s</string>
+    <string name="gigabytespersecond_short">GB/s</string>
+
+    <!-- Indication on the keyguard that is shown when the device is charging with a dash charger. Should match keyguard_plugged_in_dash_charging [CHAR LIMIT=40]-->
+    <string name="keyguard_indication_dash_charging_time"><xliff:g id="percentage">%2$s</xliff:g> • Dash Charging (<xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g> until full)</string>
+    <string name="keyguard_plugged_in_dash_charging"><xliff:g id="percentage">%s</xliff:g> • Dash Charging</string>
+    <!-- Indication on the keyguard that is shown when the device is charging with a warp charger. Should match keyguard_plugged_in_warp_charging [CHAR LIMIT=40]-->
+    <string name="keyguard_indication_warp_charging_time"><xliff:g id="percentage">%2$s</xliff:g> • Warp Charging (<xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g> until full)</string>
+    <string name="keyguard_plugged_in_warp_charging"><xliff:g id="percentage">%s</xliff:g> • Warp Charging</string>
+    <!-- Indication on the keyguard that is shown when the device is charging with a VOOC charger. Should match keyguard_plugged_in_vooc_charging [CHAR LIMIT=40]-->
+    <string name="keyguard_indication_vooc_charging_time"><xliff:g id="percentage">%2$s</xliff:g> • VOOC Charging (<xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g> until full)</string>
+    <string name="keyguard_plugged_in_vooc_charging"><xliff:g id="percentage">%s</xliff:g> • VOOC Charging</string>
+    <!-- Indication on the keyguard that is shown when the device is charging with a turbo power charger. Should match keyguard_plugged_in_turbo_charging [CHAR LIMIT=40]-->
+    <string name="keyguard_indication_turbo_power_time"><xliff:g id="percentage">%2$s</xliff:g> • Turbo Charging (<xliff:g id="charging_time_left" example="4 hours and 2 minutes">%1$s</xliff:g> until full)</string>
+    <string name="keyguard_plugged_in_turbo_charging"><xliff:g id="percentage">%s</xliff:g> • Turbo Charging</string>
+
+    <!-- Button to restart SystemUI, within the Restart Options dialog -->
+    <string name="global_action_restart_systemui">SystemUI</string>
+
+    <!-- Smart Pixels -->
+    <string name="quick_settings_smart_pixels_label">Smart Pixels</string>
+    <string name="quick_settings_smart_pixels_on">On</string>
+    <string name="quick_settings_smart_pixels_off">Off</string>
+    <string name="smart_pixels_percent_label">Pixel percentage</string>
+    <string name="smart_pixels_percent_format"><xliff:g id="percent" example="25">%d</xliff:g>%%</string>
+
+    <!-- USB Mode Picker -->
+    <string name="usb_mode_picker_title">Select USB mode</string>
+    <string name="usb_mode_file_transfer">File transfer</string>
+    <string name="usb_mode_tethering">USB tethering</string>
+    <string name="usb_mode_midi">MIDI</string>
+    <string name="usb_mode_photo_transfer">Photo &amp; video transfer</string>
+    <string name="usb_mode_webcam">USB Webcam</string>
+    <string name="usb_mode_charging_only">Charging only</string>
+    <string name="usb_charging_status">USB charging is on</string>
+
+    <!-- On The Go -->
+    <string name="onthego_notif_ticker">On-The-Go activated</string>
+    <string name="onthego_notif_title">On-The-Go is active</string>
+    <string name="onthego_notif_stop">Stop</string>
+    <string name="onthego_notif_options">Options</string>
+    <string name="onthego_notif_error">Unable to start On-The-Go</string>
+    <string name="onthego_notif_restart">Restart On-The-Go</string>
+    <string name="onthego_notif_camera_changed">Camera mode changed</string>
+    <string name="onthego_service_toggle">Automatically restart service</string>
+    <string name="onthego_channel_name">Main</string>
+    <string name="global_action_onthego">On-The-Go</string>
+    <string name="onthego_dialog_title">On-The-Go</string>
+    <string name="onthego_opacity_title">Camera opacity</string>
+    <string name="onthego_opacity_default">50%</string>
+    <string name="onthego_restart_title">Restart on camera switch</string>
+    <string name="onthego_restart_summary">Briefly restart the preview when the camera changes</string>
+    <string name="onthego_front_camera_title">Front camera</string>
+    <string name="onthego_front_camera_summary">Use the front camera instead of the rear</string>
+    
+    <!-- AxDynamicBar strings [CHAR LIMIT=NONE] -->
+    <string name="ax_dynamic_bar_timer">Timer</string>
+    <string name="ax_dynamic_bar_stopwatch">Stopwatch</string>
+    <string name="ax_dynamic_bar_alarm">Alarm</string>
+    <string name="ax_dynamic_bar_flashlight">Flashlight</string>
+    <string name="ax_dynamic_bar_hotspot">Hotspot</string>
+    <string name="ax_dynamic_bar_hotspot_active">Hotspot Active</string>
+    <string name="ax_dynamic_bar_vpn_active">VPN Active</string>
+    <string name="ax_dynamic_bar_screen_recording">Screen Recording</string>
+    <string name="ax_dynamic_bar_now_playing">Now Playing</string>
+    <string name="ax_dynamic_bar_media_output">Media output</string>
+    <string name="ax_dynamic_bar_sound_mode">Sound Mode</string>
+    <string name="ax_dynamic_bar_silent">Silent</string>
+    <string name="ax_dynamic_bar_vibrate">Vibrate</string>
+    <string name="ax_dynamic_bar_ring">Ring</string>
+    <string name="ax_dynamic_bar_charging">Charging</string>
+    <string name="ax_dynamic_bar_wireless">Wireless</string>
+    <string name="ax_dynamic_bar_saver">Saver</string>
+    <string name="ax_dynamic_bar_music">Music</string>
+    <string name="ax_dynamic_bar_copied">Copied</string>
+    <string name="ax_dynamic_bar_copied_feedback">Copied!</string>
+    <string name="ax_dynamic_bar_image_copied">Image copied</string>
+    <string name="ax_dynamic_bar_copy_image">Copy Image</string>
+    <string name="ax_dynamic_bar_clipboard_image_desc">Clipboard image</string>
+    <string name="ax_dynamic_bar_image">Image</string>
+    <string name="ax_dynamic_bar_url">URL</string>
+    <string name="ax_dynamic_bar_dismiss">Dismiss</string>
+    <string name="ax_dynamic_bar_open">Open</string>
+    <string name="ax_dynamic_bar_stop">Stop</string>
+    <string name="ax_dynamic_bar_stop_recording">Stop Recording</string>
+    <string name="ax_dynamic_bar_reset">Reset</string>
+    <string name="ax_dynamic_bar_clear_all">Clear All</string>
+    <string name="ax_dynamic_bar_show_more">Show more</string>
+    <string name="ax_dynamic_bar_show_less">Show less</string>
+    <string name="ax_dynamic_bar_play">Play</string>
+    <string name="ax_dynamic_bar_pause">Pause</string>
+    <string name="ax_dynamic_bar_paused">Paused</string>
+    <string name="ax_dynamic_bar_saved">Saved</string>
+    <string name="ax_dynamic_bar_recording">Recording</string>
+    <string name="ax_dynamic_bar_done">Done</string>
+    <string name="ax_dynamic_bar_ringing">Ringing</string>
+    <string name="ax_dynamic_bar_running">Running</string>
+    <string name="ax_dynamic_bar_on">ON</string>
+    <string name="ax_dynamic_bar_recents">Recents</string>
+    <string name="ax_dynamic_bar_kill_app">Kill app</string>
+    <string name="ax_dynamic_bar_unlocked">Unlocked</string>
+    <string name="ax_dynamic_bar_device_unlocked">Device Unlocked</string>
+    <string name="ax_dynamic_bar_progress">Progress</string>
+    <string name="ax_dynamic_bar_casting_to">Casting to</string>
+    <string name="ax_dynamic_bar_camera_mic">Camera &amp; Microphone</string>
+    <string name="ax_dynamic_bar_camera">Camera</string>
+    <string name="ax_dynamic_bar_microphone">Microphone</string>
+    <string name="ax_dynamic_bar_camera_mic_short">Camera &amp; Mic</string>
+    <string name="ax_dynamic_bar_hotspot_devices"><xliff:g id="count" example="3">%d</xliff:g> devices</string>
+    <string name="ax_dynamic_bar_wireless_charging">Wireless Charging</string>
+    <string name="ax_dynamic_bar_until_full">until full</string>
+    <string name="ax_dynamic_bar_charger_current">Current</string>
+    <string name="ax_dynamic_bar_charger_power">Power</string>
+    <string name="ax_dynamic_bar_charger_voltage">Voltage</string>
+    <string name="ax_dynamic_bar_charger_temperature">Temp</string>
+    <string name="ax_dynamic_bar_battery_saver">Battery Saver</string>
+    <string name="ax_dynamic_bar_call">Call</string>
+    <string name="ax_dynamic_bar_incoming_call">Incoming Call</string>
+    <string name="ax_dynamic_bar_connected">Connected</string>
+    <string name="ax_dynamic_bar_disconnect">Disconnect</string>
+    <string name="ax_dynamic_bar_no_devices">No devices</string>
+    <string name="ax_dynamic_bar_one_device_connected">1 device connected</string>
+    <string name="ax_dynamic_bar_devices_connected"><xliff:g id="count" example="3">%d</xliff:g> devices connected</string>
+    <string name="ax_dynamic_bar_vpn_connected">VPN Connected</string>
+    <string name="ax_dynamic_bar_secured">Secured</string>
+    <string name="ax_dynamic_bar_connecting">Connecting\u2026</string>
+    <string name="ax_dynamic_bar_one_device">1 device</string>
+    <string name="ax_dynamic_bar_bluetooth_device">Bluetooth device</string>
+    <string name="ax_dynamic_bar_left_earbud">Left earbud</string>
+    <string name="ax_dynamic_bar_right_earbud">Right earbud</string>
+    <string name="ax_dynamic_bar_earbuds_case">Case</string>
+    <string name="ax_dynamic_bar_apps_count"><xliff:g id="count" example="2">%d</xliff:g> apps</string>
+    <string name="ax_dynamic_bar_just_now">Just now</string>
+    <string name="ax_dynamic_bar_mins_ago"><xliff:g id="count" example="5">%d</xliff:g>m ago</string>
+    <string name="ax_dynamic_bar_hours_ago"><xliff:g id="count" example="2">%d</xliff:g>h ago</string>
+    <string name="ax_dynamic_bar_days_ago"><xliff:g id="count" example="3">%d</xliff:g>d ago</string>
+    <string name="ax_dynamic_bar_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g>w ago</string>
+    <string name="ax_dynamic_bar_resume">Resume</string>
+    <string name="ax_dynamic_bar_clipboard">Clipboard</string>
+    <string name="ax_dynamic_bar_previous">Previous</string>
+    <string name="ax_dynamic_bar_next">Next</string>
+    <string name="ax_dynamic_bar_shuffle">Shuffle</string>
+    <string name="ax_dynamic_bar_output">Output</string>
+    <string name="ax_dynamic_bar_rec_short">Rec</string>
+    <string name="ax_dynamic_bar_cast_short">Cast</string>
+    <string name="ax_dynamic_bar_active">Active</string>
+    <string name="ax_dynamic_bar_biometric">Biometric</string>
+    <string name="ax_dynamic_bar_trust">Trust</string>
+    <string name="ax_dynamic_bar_alignment">Alignment</string>
+    <string name="ax_dynamic_bar_cam_short">Cam</string>
+    <string name="ax_dynamic_bar_mic_short">Mic</string>
+    <string name="ax_dynamic_bar_recent_apps">Recent Apps</string>
+    <string name="ax_dynamic_bar_count_running"><xliff:g id="count" example="3">%d</xliff:g> running</string>
+    <string name="ax_dynamic_bar_sports_vs">vs</string>
+    <string name="ax_dynamic_bar_sports_live">LIVE</string>
+    <string name="ax_dynamic_bar_sports_final">Final</string>
+    <string name="ax_dynamic_bar_sports_halftime">Halftime</string>
+    <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
+    <string name="ax_dynamic_bar_call_speaker">Speaker</string>
+    <string name="ax_dynamic_bar_call_mute">Mute</string>
+
+    <!-- Screenshot -->
+    <string name="quick_settings_screenshot_label">Screenshot</string>
+
+    <!-- Weather -->
+    <string name="weather_condition_clouds">Cloudy</string>
+    <string name="weather_condition_rain">Rainy</string>
+    <string name="weather_condition_clear">Clear Sky</string>
+    <string name="weather_condition_storm">Stormy</string>
+    <string name="weather_condition_snow">Snowy</string>
+    <string name="weather_condition_wind">Windy</string>
+    <string name="weather_condition_mist">Misty</string>
+
+    <!-- Weather Tile -->
+    <string name="omnijaws_service_error">Error loading weather data</string>
+    <string name="omnijaws_service_unknown">No weather data</string>
+    <string name="omnijaws_label_default">Weather</string>
+
+    <!-- Clock Weather -->
+    <string name="clock_ide_weather_data_unavailable">null</string>
+
+    <!-- Label for UI element which writes a clipboard-only screenshot to storage [CHAR LIMIT=30] -->
+    <string name="screenshot_save_to_storage_label">Save to storage</string>
+
+    <!-- Label for UI element which allows to use lens on screenshot [CHAR LIMIT=30] -->
+    <string name="screenshot_lens_label">Lens</string>
+
+    <!-- AI Assistant affordance [CHAR LIMIT=32] -->
+    <string name="accessibility_assistant_button">AI Assistant</string>
+
+    <!-- Kill button in notification guts -->
+    <string name="force_stop_dlg_title">Force stop?</string>
+    <string name="force_stop_dlg_text">If you force stop an app, it may misbehave.</string>
+
+    <!-- Notification counter -->
+    <string name="status_bar_notification_info_overflow" translatable="false">\u221E</string>
+
+    <!-- Per-app volume panel -->
+    <string name="app_volume_panel_title">App volume</string>
+    <string name="app_volume_panel_subtitle_idle">Adjust volume for each app playing audio</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one"><xliff:g id="count" example="1">%d</xliff:g> app playing audio</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> apps playing audio</item>
+    </plurals>
+    <string name="app_volume_panel_empty">No apps are playing audio right now</string>
+    <!-- Accessibility state description of an app volume slider [CHAR LIMIT=NONE] -->
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> percent</string>
+
+    <!-- Screen record dialog -->
+    <string name="screenrecord_keep_screen_awake_label">Keep the screen awake</string>
+
+    <!-- Speed tiers named by the drawn plug-in charging animations. [CHAR LIMIT=30] -->
+    <string name="charging_style_normal">Charging</string>
+    <string name="charging_style_fast">Fast charging</string>
+    <string name="charging_style_super">Super fast charging</string>
+    <!-- Tier and the charger's power, e.g. "Fast charging · 33 W". [CHAR LIMIT=40] -->
+    <string name="charging_style_watts"><xliff:g id="state" example="Fast charging">%1$s</xliff:g> \u00b7 <xliff:g id="watts" example="33">%2$d</xliff:g> W</string>
+
+    <!-- Data usage info in QS footer -->
+    <string name="usage_data">used today</string>
+    <string name="usage_data_weekly">used this week</string>
+    <string name="usage_data_default_suffix">Data</string>
+    <string name="usage_wifi_default_suffix">Wi-Fi</string>
+
+    <!-- Dynamic Island -->
+    <!-- Dynamic island -->
+    <string name="dynamic_island_screen_record_short">REC</string>
+    <string name="dynamic_island_screen_record_active">Recording is active</string>
+    <string name="dynamic_island_screen_record_countdown">Starts in %1$ss</string>
+    <string name="dynamic_island_alarm_title">Next alarm</string>
+    <string name="dynamic_island_flashlight_enabled">Enabled</string>
+    <string name="dynamic_island_flashlight_short">ON</string>
+    <string name="dynamic_island_open_action">Open</string>
+    <string name="dynamic_island_open_clock_action">Open clock</string>
+    <string name="dynamic_island_stopwatch_title">Stopwatch</string>
+    <string name="dynamic_island_alarm_active_title">Alarm</string>
+    <string name="dynamic_island_action_snooze">Snooze</string>
+    <string name="dynamic_island_action_lap">Lap</string>
+    <string name="dynamic_island_action_stop">Stop</string>
+    <string name="dynamic_island_action_resume">Resume</string>
+    <string name="dynamic_island_charging_title">Charging</string>
+    <string name="dynamic_island_charging_wireless_title">Wireless charging</string>
+    <string name="dynamic_island_charging_battery_saver">Battery saver</string>
+    <string name="dynamic_island_charging_battery_settings">Battery settings</string>
+    <string name="dynamic_island_charging_power">Power</string>
+    <string name="dynamic_island_charging_current">Current</string>
+    <string name="dynamic_island_charging_max_current">Max current</string>
+    <string name="dynamic_island_charging_max_power">Max power</string>
+    <string name="dynamic_island_charging_max_voltage">Max voltage</string>
+    <string name="dynamic_island_charging_temperature">Temperature</string>
+    <!-- Island chip text once the battery is at 100% [CHAR LIMIT=8] -->
+    <string name="dynamic_island_charging_full">Full</string>
+    <!-- Island alarm chip: time left until the next alarm [CHAR LIMIT=10] -->
+    <string name="dynamic_island_alarm_in_minutes">in <xliff:g id="minutes" example="42">%1$d</xliff:g>m</string>
+    <string name="dynamic_island_alarm_in_hours">in <xliff:g id="hours" example="7">%1$d</xliff:g>h</string>
+    <string name="dynamic_island_alarm_in_hours_minutes">in <xliff:g id="hours" example="7">%1$d</xliff:g>h <xliff:g id="minutes" example="5">%2$d</xliff:g>m</string>
+    <string name="dynamic_island_alarm_in_days">in <xliff:g id="days" example="2">%1$d</xliff:g>d</string>
+    <!-- Accessibility action of the Quick Settings editor of the modular styles -->
+    <string name="accessibility_qs_edit_toggle_tile_size_action">toggle the tile\'s size</string>
+    <string name="modular_qs_connectivity">Connections</string>
+    <string name="modular_qs_devices">My devices</string>
+    <string name="modular_qs_tiles">Tiles</string>
+    <string name="harmony_control_centre">Control Centre</string>
+    <!-- Label of the Media tile in Quick Settings, which plays and pauses the music. [CHAR LIMIT=20] -->
+    <string name="qs_media_tile_label">Media</string>
+    <!-- Shown on the Media tile in the Remix panel style when nothing is playing. [CHAR LIMIT=30] -->
+    <string name="qs_media_tile_idle">Nothing playing</string>
+    <!-- Label of the Volume tile in Quick Settings, which sets the media volume. [CHAR LIMIT=20] -->
+    <string name="qs_volume_tile_label">Volume</string>
+    <!-- Shown on the Volume tile while the media volume is muted. [CHAR LIMIT=20] -->
+    <string name="qs_volume_tile_muted">Muted</string>
+    <!-- Label of the Brightness tile in Quick Settings, which slides the screen brightness. [CHAR LIMIT=20] -->
+    <string name="qs_brightness_tile_label">Brightness</string>
+    <!-- Shown on the Brightness tile while auto brightness is on. [CHAR LIMIT=20] -->
+    <string name="qs_brightness_tile_auto">Auto</string>
+    <!-- Shown on the Brightness tile while auto brightness is off. [CHAR LIMIT=20] -->
+    <string name="qs_brightness_tile_manual">Manual</string>
+    <!-- Label of the Sound mode tile in Quick Settings, which switches ring, vibrate and silent. [CHAR LIMIT=20] -->
+    <string name="qs_sound_tile_label">Sound mode</string>
+    <string name="qs_sound_tile_ring">Ring</string>
+    <string name="qs_sound_tile_vibrate">Vibrate</string>
+    <string name="qs_sound_tile_silent">Silent</string>
+    <!-- Names of the sound a Volume tile in the Stack look controls. [CHAR LIMIT=20] -->
+    <string name="qs_custom_volume_ring">Ring</string>
+    <string name="qs_custom_volume_alarm">Alarm</string>
+    <string name="qs_custom_volume_call">Call</string>
+
+    <!-- Modular QS Tile Folders -->
+    <string name="lunaris_qs_tile_folder">Tile folder</string>
+    <string name="lunaris_qs_folder_open">Open tile folder</string>
+    <string name="lunaris_qs_folder_edit">Edit tile folder</string>
+    <string name="lunaris_qs_folder_hint">Select up to 8 tiles to group inside this folder.</string>
+    <string name="lunaris_qs_folder_count"><xliff:g id="count" example="3">%1$d</xliff:g> / <xliff:g id="max" example="8">%2$d</xliff:g> tiles</string>
+    <string name="lunaris_qs_stack_unavailable_tile">Unavailable tile</string>
+    <string name="lunaris_qs_stack_move_up">Move <xliff:g id="tile" example="Wi-Fi">%1$s</xliff:g> up</string>
+    <string name="lunaris_qs_stack_move_down">Move <xliff:g id="tile" example="Wi-Fi">%1$s</xliff:g> down</string>
+
+    <!-- Modular QS Photo & Data Usage Widgets -->
+    <string name="modular_qs_photo">Photo frame</string>
+    <string name="lunaris_qs_photo_pick">Tap to pick a photo</string>
+    <string name="modular_qs_data_usage">Data usage</string>
+    <string name="modular_qs_data_usage_today">Today</string>
+    <string name="modular_qs_data_usage_unavailable">No data usage</string>
+
+    <!-- Modular QS MIUI Animation -->
+    <string name="modular_qs_miui_animation">MIUI shade animation</string>
+
+    <!-- Modular QS Panel Settings -->
+    <string name="modular_qs_settings_tile_shape">Tile shape</string>
+    <string name="modular_qs_shape_default">Style default</string>
+    <string name="modular_qs_shape_pill">Pill</string>
+    <string name="modular_qs_shape_rounded">Rounded</string>
+    <string name="modular_qs_shape_dynamic">Dynamic</string>
+    <string name="modular_qs_shape_dynamic_inverted">Inverted</string>
+    <string name="modular_qs_settings_slider_percentages">Slider percentages</string>
+    <string name="modular_qs_settings_header_data_usage">Header data usage</string>
+    <string name="modular_qs_settings_header_weather">Header weather</string>
+    <string name="modular_qs_settings_split_pages">Split QS pages</string>
+    <string name="modular_qs_settings_split_pages_left">Page indicator on left</string>
+    <string name="modular_qs_settings_tile_stroke">Tile border</string>
+    <string name="modular_qs_settings_tile_stroke_width">Tile border width</string>
+    <string name="modular_qs_settings_slider_stroke">Slider border</string>
+    <string name="modular_qs_settings_slider_stroke_width">Slider border width</string>
+    <string name="modular_qs_stroke_none">Off</string>
+    <string name="modular_qs_stroke_accent">Accent</string>
+    <string name="modular_qs_stroke_white">Glass</string>
+    <string name="modular_qs_stroke_dynamic">Dynamic</string>
+    <string name="modular_qs_settings_gradient_enabled">Active gradient</string>
+    <string name="modular_qs_settings_gradient_scope">Gradient scope</string>
+    <string name="modular_qs_gradient_scope_all">Tiles &amp; sliders</string>
+    <string name="modular_qs_gradient_scope_sliders">Sliders only</string>
+    <string name="modular_qs_settings_gradient_rotation">Gradient angle</string>
+
+    <!-- Modular QS App Widgets & Custom Page -->
+    <string name="ax_qs_settings_layout_top">Top QS</string>
+    <string name="ax_qs_settings_layout_full">Main QS</string>
+    <string name="ax_qs_settings_layout_network">Network page</string>
+    <string name="ax_qs_settings_layout_custom">Custom page</string>
+    <string name="lunaris_qs_widget_title">App widget</string>
+    <string name="lunaris_qs_widget_choose">Choose widget</string>
+    <string name="lunaris_qs_widget_back">Back</string>
+    <string name="lunaris_qs_widget_search">Search apps and widgets</string>
+    <string name="lunaris_qs_widget_performance_warning">Widgets make Quick Settings heavier and may cause lag. Animations pause while you move the shade.</string>
+    <string name="lunaris_qs_widget_frame_size">Widget space: %1$d × %2$d dp. Resize it in the panel editor. Larger widgets scale down to fit.</string>
+    <string name="lunaris_qs_widget_current">Current widget</string>
+    <string name="lunaris_qs_widget_show_background">Show tile background</string>
+    <string name="lunaris_qs_widget_show_background_summary">Turn off to show only the widget, without the tile background or border.</string>
+    <string name="lunaris_qs_widget_remove">Remove widget</string>
+    <string name="lunaris_qs_widget_select_again">Choose a new copy</string>
+    <string name="lunaris_qs_widget_unavailable">Widget unavailable. Choose another.</string>
+    <string name="lunaris_qs_widget_error">Couldn\'t load or configure the widget. Try another widget.</string>
+    <string name="lunaris_qs_widget_empty">No matching widgets</string>
+    <string name="lunaris_qs_widget_preview">Preview of %1$s</string>
+    <string name="lunaris_qs_widget_no_preview">Preview unavailable</string>
+</resources>
